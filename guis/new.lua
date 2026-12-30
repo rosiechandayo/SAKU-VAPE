@@ -5803,12 +5803,6 @@ mainapi:CreateCategory({
 })
 
 mainapi:CreateCategory({
-	Name = 'AntiCheat',
-	Icon = getcustomasset('sakuvape/assets/new/utilityicon.png'),
-	Size = UDim2.fromOffset(15, 14)
-})
-
-mainapi:CreateCategory({
 	Name = 'Kits',
 	Icon = getcustomasset('sakuvape/assets/new/utilityicon.png'),
 	Size = UDim2.fromOffset(15, 14)
@@ -5816,24 +5810,6 @@ mainapi:CreateCategory({
 
 mainapi:CreateCategory({
 	Name = 'Legit',
-	Icon = getcustomasset('sakuvape/assets/new/utilityicon.png'),
-	Size = UDim2.fromOffset(15, 14)
-})
-
-mainapi:CreateCategory({
-	Name = 'Rage',
-	Icon = getcustomasset('sakuvape/assets/new/utilityicon.png'),
-	Size = UDim2.fromOffset(15, 14)
-})
-
-mainapi:CreateCategory({
-	Name = 'oldModule',
-	Icon = getcustomasset('sakuvape/assets/new/utilityicon.png'),
-	Size = UDim2.fromOffset(15, 14)
-})
-
-mainapi:CreateCategory({
-	Name = 'Debug',
 	Icon = getcustomasset('sakuvape/assets/new/utilityicon.png'),
 	Size = UDim2.fromOffset(15, 14)
 })
