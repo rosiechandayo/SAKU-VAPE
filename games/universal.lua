@@ -1,4 +1,4 @@
-print("sucess hiyokovape private from chinko")
+
 
 local loadstring = function(...)
 	local res, err = loadstring(...)
@@ -36,7 +36,7 @@ local cloneref = cloneref or function(obj)
 	return obj
 end
 
-print(123)
+
 
 local playersService = cloneref(game:GetService('Players'))
 local replicatedStorage = cloneref(game:GetService('ReplicatedStorage'))
@@ -148,7 +148,7 @@ local function removeTags(str)
 	return (str:gsub('<[^<>]->', ''))
 end
 
-print("sucess hiyokovape private")
+
 
 local function findVapeLogo(objname)
     for _, obj in ipairs(game:GetService("CoreGui"):GetDescendants()) do
@@ -164,7 +164,7 @@ if vapeLogo then
   vapeLogo.Image = getcustomasset('sakuvape/assets/new/textvape.png')
 end
 
-print("sucess again")
+
 
 local function rakNetCheck(module)
 	if not (raknet and raknet.add_send_hook and pcall(raknet.add_send_hook, function() end)) then
@@ -8146,9 +8146,9 @@ local Replay = Combat:CreateModule({
     Name = "Replay",
     Function = function(callback)
         if callback then
-            if DEBUG_MODE then print("Replay enabled") end
+            
         else
-            if DEBUG_MODE then print("Replay disabled") end
+            
             if RecordedData then
                 RecordedData:Destroy()
                 RecordedData = nil
@@ -8190,12 +8190,12 @@ local function StartWorkspaceMonitoring()
         
         if obj:IsA("BasePart") and obj.Archivable then
             if not ReplaySystem.RegisteredObjects[obj] then
-                if DEBUG_MODE then print("New Part detected:", obj.Name) end
+                
                 ReplaySystem:Register(obj, true)
             end
         elseif obj:IsA("Model") and obj:FindFirstChildWhichIsA("Humanoid") then
             if not ReplaySystem.RegisteredObjects[obj] then
-                if DEBUG_MODE then print("New Character detected:", obj.Name) end
+                
                 ReplaySystem:Register(obj, false)
             end
         end
@@ -8213,7 +8213,7 @@ Replay:CreateButton({
         end
         
         if ReplaySystem and not ReplaySystem.Recording then
-            if DEBUG_MODE then print("Registering workspace objects...") end
+            
             
             pcall(function()
                 for _, player in ipairs(game.Players:GetPlayers()) do
@@ -8227,9 +8227,9 @@ Replay:CreateButton({
             StartWorkspaceMonitoring()
             
             ReplaySystem:StartRecording(300)
-            if DEBUG_MODE then print("Recording started (workspace-wide)") end
+            
         else
-            if DEBUG_MODE then print("Already recording...") end
+            
         end
     end,
     Tooltip = "Start recording (workspace-wide, max 5 min)",
@@ -8247,9 +8247,9 @@ Replay:CreateButton({
                 WorkspaceConnection = nil
             end
             
-            if DEBUG_MODE then print("Recording stopped") end
+            
         else
-            if DEBUG_MODE then print("Not recording...") end
+            
         end
     end,
     Tooltip = "Stop recording",
@@ -8260,16 +8260,16 @@ Replay:CreateButton({
     Name = "Export JSON",
     Function = function()
         if ReplaySystem and ReplaySystem.Recorded then
-            if DEBUG_MODE then print("Exporting JSON...") end
+            
             local jsonData = ReplaySystem:ExportToJSON()
             if jsonData then
                 setclipboard(jsonData)
-                if DEBUG_MODE then print("JSON copied to clipboard") end
+                
             else
-                if DEBUG_MODE then print("Export failed") end
+                
             end
         else
-            if DEBUG_MODE then print("No recording data...") end
+
         end
     end,
     Tooltip = "Export recording to JSON (clipboard)",
@@ -8287,19 +8287,19 @@ Replay:CreateButton({
                     CameraType = "Free"
                 })
                 
-                if DEBUG_MODE then print("Registering workspace for import...") end
+                
                 RegisterWorkspaceRecursive(game.Workspace)
             end
             
-            if DEBUG_MODE then print("Importing JSON...") end
+            
             local success = ReplaySystem:ImportFromJSON(jsonData)
             if success then
-                if DEBUG_MODE then print("Import successful") end
+                
             else
-                if DEBUG_MODE then print("Import failed") end
+                
             end
         else
-            if DEBUG_MODE then print("Clipboard is empty...") end
+            
         end
     end,
     Tooltip = "Import JSON from clipboard",
@@ -8495,7 +8495,7 @@ local function CreatePlaybackGUI()
         CamTypeBtn.Text = CamTypes[CurrentCamIndex]
         if ReplaySystem then
             ReplaySystem.CameraType = CamTypes[CurrentCamIndex]
-            if DEBUG_MODE then print("Camera type changed:", CamTypes[CurrentCamIndex]) end
+            
         end
     end)
     
@@ -8520,9 +8520,9 @@ local function CreatePlaybackGUI()
             local startTime = tonumber(StartTimeBox.Text) or 0
             local speed = tonumber(SpeedBox.Text) or 1
             ReplaySystem:Play(speed, startTime, true)
-            if DEBUG_MODE then print("Playback started") end
+            
         else
-            if DEBUG_MODE then print("No recording data...") end
+
         end
     end)
     
@@ -8545,7 +8545,7 @@ local function CreatePlaybackGUI()
     StopBtn.MouseButton1Click:Connect(function()
         if ReplaySystem and ReplaySystem.Playing then
             ReplaySystem:Stop()
-            if DEBUG_MODE then print("Playback stopped") end
+            
         end
     end)
     
@@ -8569,9 +8569,9 @@ local function CreatePlaybackGUI()
         if ReplaySystem and ReplaySystem.Playing then
             local newSpeed = tonumber(SpeedBox.Text) or 1
             ReplaySystem:SetPlaySpeed(newSpeed)
-            if DEBUG_MODE then print("Speed changed") end
+            
         else
-            if DEBUG_MODE then print("Not playing...") end
+            
         end
     end)
     
@@ -8594,7 +8594,7 @@ local function CreatePlaybackGUI()
     ClearBtn.MouseButton1Click:Connect(function()
         if ReplaySystem then
             ReplaySystem:ClearRecording()
-            if DEBUG_MODE then print("Recording data cleared") end
+            
         end
     end)
     
@@ -8643,9 +8643,9 @@ Replay:CreateButton({
         if ReplaySystem and ReplaySystem.Recorded then
             task.wait(0.2)
             CreatePlaybackGUI()
-            if DEBUG_MODE then print("Playback GUI opened") end
+            
         else
-            if DEBUG_MODE then print("No recording data to play...") end
+            
         end
     end,
     Tooltip = "Open playback GUI",
@@ -8663,7 +8663,7 @@ run(function()
 		Name = 'print game id',
 		Function = function(callback)
 			if callback then
-				print(gameid)
+				
 
 				if isclip == true then
 					setclipboard(gameid)
@@ -8755,7 +8755,7 @@ run(function()
 	local debug = false
 
 	if debug == true then
-		print("vape loaded")
+		
 	end
 end)
 
@@ -8989,4 +8989,3 @@ run(function()
     })
 end)
 
-print("sucess sakuvape")

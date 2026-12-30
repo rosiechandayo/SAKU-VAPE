@@ -537,7 +537,7 @@ for i = 1, 60 do
 	local mod = mainapi.Categories.Combat:CreateModule({
 		Name = 'mod'..i,
 		Function = function(callback)
-			print('mod'..i, callback)
+			
 		end,
 		Tooltip = 'testing!'
 	})

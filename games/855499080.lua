@@ -283,7 +283,7 @@ run(function()
 
 	local function dbg(msg)
 		if debugMode then
-			print('[SkywarsProjAim] ' .. tostring(msg))
+			
 		end
 	end
 
