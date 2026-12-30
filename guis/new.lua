@@ -117,7 +117,7 @@ local getcustomassets = {
 	['sakuvape/assets/new/targetstab.png'] = 'rbxassetid://14497393895',
 	['sakuvape/assets/new/textguiicon.png'] = 'rbxassetid://14368355456',
 	['sakuvape/assets/new/textv4.png'] = 'rbxassetid://14368357095',
-	['sakuvape/assets/new/textvape.png'] = '137576021356622',
+	
 	['sakuvape/assets/new/utilityicon.png'] = 'rbxassetid://14368359107',
 	['sakuvape/assets/new/vape.png'] = 'rbxassetid://14373395239',
 	['sakuvape/assets/new/warning.png'] = 'rbxassetid://14368361552',

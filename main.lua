@@ -8,6 +8,7 @@ if identifyexecutor then
 end
 
 local vape
+local rawLoadstring = loadstring
 local loadstring = function(...)
 	local res, err = loadstring(...)
 	if err and vape then
@@ -97,18 +98,20 @@ shared.vape = vape
 
 if not shared.VapeIndependent then
 	loadstring(downloadFile('sakuvape/games/universal.lua'), 'universal')()
-	if isfile('sakuvape/games/'..game.PlaceId..'.lua') then
-		loadstring(readfile('sakuvape/games/'..game.PlaceId..'.lua'), tostring(game.PlaceId))(...)
-	else
-		if not shared.VapeDeveloper then
-			local suc, res = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/rosiechandayo/SAKU-VAPE/'..readfile('sakuvape/profiles/commit.txt')..'/games/'..game.PlaceId..'.lua', true)
-			end)
-			if suc and res ~= '404: Not Found' then
-				loadstring(downloadFile('sakuvape/games/'..game.PlaceId..'.lua'), tostring(game.PlaceId))(...)
-			end
+	pcall(function()
+		local path = 'sakuvape/games/'..game.PlaceId..'.lua'
+		local content
+		if isfile(path) then
+			content = readfile(path)
+		elseif not shared.VapeDeveloper then
+			content = downloadFile(path)
+		else
+			return
 		end
-	end
+		local chunk = rawLoadstring(content, tostring(game.PlaceId))
+		if not chunk then return end
+		chunk()
+	end)
 	finishLoading()
 else
 	vape.Init = finishLoading
