@@ -1,3 +1,6 @@
+repeat task.wait() until game:IsLoaded()
+if shared.vape then shared.vape:Uninject() end
+
 local isfile = isfile or function(file)
 	local suc, res = pcall(function()
 		return readfile(file)

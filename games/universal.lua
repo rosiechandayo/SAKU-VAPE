@@ -159,10 +159,10 @@ local function findVapeLogo(objname)
     return nil
 end
 
--- local vapeLogo = findVapeLogo("VapeLogo")
--- if vapeLogo then
---   vapeLogo.Image = getcustomasset('sakuvape/assets/new/textvape.png')
--- end
+local vapeLogo = findVapeLogo("VapeLogo")
+ if vapeLogo then
+   vapeLogo.Image = getcustomasset('sakuvape/assets/new/textvape.png')
+end
 
 
 
