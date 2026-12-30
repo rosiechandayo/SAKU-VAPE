@@ -330,6 +330,9 @@ end
 getcustomasset = not inputService.TouchEnabled and assetfunction and function(path)
 	return downloadFile(path, assetfunction)
 end or function(path)
+	if path == 'sakuvape/assets/new/textvape.png' and assetfunction then
+		return downloadFile(path, assetfunction)
+	end
 	return getcustomassets[path] or ''
 end
 
