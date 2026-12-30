@@ -160,8 +160,8 @@ local function findVapeLogo(objname)
 end
 
 local vapeLogo = findVapeLogo("VapeLogo")
- if vapeLogo then
-   vapeLogo.Image = getcustomasset('sakuvape/assets/new/textvape.png')
+if vapeLogo then
+  vapeLogo.Image = getcustomasset('sakuvape/assets/new/textvape_saku.png')
 end
 
 

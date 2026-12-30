@@ -330,7 +330,7 @@ end
 getcustomasset = not inputService.TouchEnabled and assetfunction and function(path)
 	return downloadFile(path, assetfunction)
 end or function(path)
-	if path == 'sakuvape/assets/new/textvape.png' and assetfunction then
+	if path == 'sakuvape/assets/new/textvape_saku.png' and assetfunction then
 		return downloadFile(path, assetfunction)
 	end
 	return getcustomassets[path] or ''
@@ -6399,7 +6399,7 @@ VapeLogo.BackgroundTransparency = 1
 VapeLogo.BorderSizePixel = 0
 VapeLogo.Visible = false
 VapeLogo.BackgroundColor3 = Color3.new()
-VapeLogo.Image = getcustomasset("sakuvape/assets/new/textvape.png")
+VapeLogo.Image = getcustomasset("sakuvape/assets/new/textvape_saku.png")
 VapeLogo.Parent = textgui.Children
 
 local lastside = textgui.Children.AbsolutePosition.X > (gui.AbsoluteSize.X / 2)
