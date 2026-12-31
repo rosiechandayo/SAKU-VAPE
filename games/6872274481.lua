@@ -9018,7 +9018,7 @@ run(function()
 	AttackRange = Killaura:CreateSlider({
 		Name = 'attack range',
 		Min = 1,
-		Max = 19,
+		Max = 20,
 		Default = 17.5,
 		Function = function()
 			pcall(function()
