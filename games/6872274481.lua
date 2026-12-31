@@ -25982,9 +25982,9 @@ end)
 run(function()
     local AutoGingerbread
     local Range, Delay, PlaceDelay
-    local Break, Place, Jump, Switch, OwnOnly, SuccessfulOnly, KitCheck
+    local Break, Place, PlaceOnWall, Jump, Switch, OwnOnly, SuccessfulOnly, KitCheck
     local OldAttemptLaunch, HookedController
-    local NextPlace = 0
+    local NextPlace, NextWallPlace = 0, 0
     
     -- [Helper] キットチェック用 (新世代向け)
     local function hasGingerbreadKit()
@@ -26015,6 +26015,7 @@ run(function()
         Function = function(callback)
             if callback then
                 NextPlace = 0
+                NextWallPlace = 0
                 
                 -- 1. 自動設置ループ
                 task.spawn(function()
@@ -26034,7 +26035,80 @@ run(function()
                     end
                 end)
 
-                -- 2. LaunchPadController フック (破壊・ジャンプ用)
+                -- 2. 壁にジンジャーを置く (PlaceOnWall)
+                local function tryPlaceWallPads()
+                    if not (PlaceOnWall.Enabled and entitylib.isAlive and hasGingerbreadKit() and canPlace() and getItem('gumdrop_bounce_pad')) then return end
+                    local character = entitylib.character
+                    local root = character and character.RootPart
+                    if not root then return end
+                    local center = roundPos(root.Position)
+                    local hip = character.HipHeight or 5
+                    local feetY = roundPos(Vector3.new(0, root.Position.Y - hip, 0)).Y
+                    local bodyBottom = root.Position.Y - hip
+                    local function insideBody(pos)
+                        local lp = pos - root.Position
+                        if lp.Y < bodyBottom - 1 or lp.Y > root.Position.Y + 3 then return false end
+                        return math.abs(lp.X) <= 2.5 and math.abs(lp.Z) <= 2.5
+                    end
+                    local cands, seen = {}, {}
+                    local function add(pos)
+                        local key = pos.X .. '|' .. pos.Y .. '|' .. pos.Z
+                        if seen[key] then return end
+                        seen[key] = true
+                        table.insert(cands, pos)
+                    end
+                    for dx = -2, 2 do
+                        for dz = -2, 2 do
+                            if dx ~= 0 or dz ~= 0 then
+                                add(Vector3.new(center.X + dx * 3, feetY, center.Z + dz * 3))
+                                add(Vector3.new(center.X + dx * 3, feetY + 3, center.Z + dz * 3))
+                            end
+                        end
+                    end
+                    local look = root.CFrame.LookVector
+                    local flat = Vector3.new(look.X, 0, look.Z)
+                    if flat.Magnitude > 0.01 then
+                        flat = flat.Unit
+                        for i = 1, 3 do
+                            add(Vector3.new(center.X + flat.X * i * 3, feetY, center.Z + flat.Z * i * 3))
+                            add(Vector3.new(center.X + flat.X * i * 3, feetY + 3, center.Z + flat.Z * i * 3))
+                        end
+                    end
+                    table.sort(cands, function(a, b)
+                        return (a - center).Magnitude < (b - center).Magnitude
+                    end)
+                    local placed = 0
+                    local neighbors = {Vector3.new(3, 0, 0), Vector3.new(-3, 0, 0), Vector3.new(0, 0, 3), Vector3.new(0, 0, -3)}
+                    for _, pos in ipairs(cands) do
+                        if placed < 2 and not insideBody(pos) then
+                            if not getPlacedBlock(pos) then
+                                local wall = false
+                                for _, d in ipairs(neighbors) do
+                                    if getPlacedBlock(pos + d) then
+                                        wall = true
+                                        break
+                                    end
+                                end
+                                if wall then
+                                    pcall(bedwars.placeBlock, pos, 'gumdrop_bounce_pad')
+                                    placed = placed + 1
+                                end
+                            end
+                        end
+                    end
+                end
+
+                task.spawn(function()
+                    while AutoGingerbread.Enabled do
+                        if tick() >= NextWallPlace then
+                            NextWallPlace = tick() + 0.25
+                            tryPlaceWallPads()
+                        end
+                        task.wait(0.1)
+                    end
+                end)
+
+                -- 3. LaunchPadController フック (破壊・ジャンプ用)
                 task.spawn(function()
                     local deadline = os.clock() + 60
                     while AutoGingerbread.Enabled and not HookedController do
@@ -26110,6 +26184,12 @@ run(function()
         Name = 'Place pads',
         Default = true,
         Function = function(v) if PlaceDelay then PlaceDelay.Object.Visible = v end end
+    })
+    PlaceOnWall = AutoGingerbread:CreateToggle({
+        Name = 'PlaceOnWall',
+        Default = false,
+        Darker = true,
+        Tooltip = 'places gingerbread pads on walls around you when enabled'
     })
     PlaceDelay = AutoGingerbread:CreateSlider({
         Name = 'Place delay', Min = 0, Max = 1, Default = 0, Decimal = 100, Darker = true,
