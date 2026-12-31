@@ -25897,7 +25897,6 @@ end)
 run(function()
 	local PickupRange
 	local Range
-	local Network
 	local Lower
 	
 	PickupRange = vape.Categories.Utility:CreateModule({
@@ -25910,9 +25909,6 @@ run(function()
 						local localPosition = entitylib.character.RootPart.Position
 						for _, v in items do
 							if tick() - (v:GetAttribute('ClientDropTime') or 0) < 2 then continue end
-							if isnetworkowner(v) and Network.Enabled and entitylib.character.Humanoid.Health > 0 then 
-								v.CFrame = CFrame.new(localPosition - Vector3.new(0, 3, 0)) 
-							end
 							
 							if (localPosition - v.Position).Magnitude <= Range.Value then
 								if Lower.Enabled and (localPosition.Y - v.Position.Y) < (entitylib.character.HipHeight - 1) then continue end
@@ -25949,10 +25945,6 @@ run(function()
 		Suffix = function(val) 
 			return val == 1 and 'stud' or 'studs' 
 		end
-	})
-	Network = PickupRange:CreateToggle({
-		Name = 'Network TP',
-		Default = true
 	})
 	Lower = PickupRange:CreateToggle({Name = 'Feet Check'})
 end)
