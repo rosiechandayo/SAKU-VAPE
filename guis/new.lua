@@ -277,8 +277,8 @@ do
 end
 
 uipallet = {
-	Main = Color3.fromRGB(86, 25, 26),
-	Text = Color3.fromRGB(200, 255, 200),
+	Main = Color3.fromRGB(255, 183, 197),
+	Text = Color3.fromRGB(64, 24, 34),
 	Font = Font.fromEnum(Enum.Font.Arial),
 	FontSemiBold = Font.fromEnum(Enum.Font.Arial, Enum.FontWeight.SemiBold),
 	Tween = TweenInfo.new(0.15, Enum.EasingStyle.Linear)
@@ -345,7 +345,7 @@ local function addCloseButton(parent, mini, offset)
 	close.BackgroundColor3 = Color3.new(1, 1, 1)
 	close.BackgroundTransparency = 1
 	close.Image = getvapeasset('sakuvape/assets/new/'..(mini and 'closemini' or 'close')..'.png')
-	close.ImageColor3 = color.Light(uipallet.Text, 0.2)
+	close.ImageColor3 = Color3.new(1, 1, 1)
 	close.ImageTransparency = 0.5
 	close.Name = 'Close'
 	close.Position = offset or (mini and UDim2.new(1, -28, 0, 11) or UDim2.new(1, -35, 0, 9))
@@ -2003,7 +2003,7 @@ function vape:LoadGUI()
 		Name.TextXAlignment = Enum.TextXAlignment.Left
 		Name.TextYAlignment = Enum.TextYAlignment.Top
 		Name.TextScaled = true
-		Name.TextColor3 = color.Light(uipallet.Text, 0.4)
+		Name.TextColor3 = Color3.new(1, 1, 1)
 		Name.TextStrokeTransparency = 1
 		Name.FontFace = uipallet.Font
 		local NameShadow = Name:Clone()
@@ -2601,7 +2601,7 @@ components = {
 				coverlabel.Name = 'Text'
 				coverlabel.Size = UDim2.new(1, -10, 1, -3)
 				coverlabel.Text = 'PRESS A KEY TO BIND'
-				coverlabel.TextColor3 = uipallet.Text
+				coverlabel.TextColor3 = Color3.new(1, 1, 1)
 				coverlabel.TextSize = 11
 				coverlabel.Parent = cover
 			end
@@ -3505,7 +3505,7 @@ components = {
 					close.BackgroundColor3 = Color3.new(1, 1, 1)
 					close.BackgroundTransparency = 1
 					close.Image = getvapeasset('sakuvape/assets/new/closetiny.png')
-					close.ImageColor3 = color.Light(uipallet.Text, 0.2)
+					close.ImageColor3 = Color3.new(1, 1, 1)
 					close.ImageTransparency = 0.5
 					close.Position = UDim2.new(1, -27, 0, 8)
 					close.Size = UDim2.fromOffset(18, 17)
@@ -5479,7 +5479,7 @@ components = {
 				self.Children.Visible = self.Enabled
 			end
 
-			title.TextColor3 = self.Enabled and color.Light(uipallet.Text, 0.2) or color.Dark(uipallet.Text, 0.31)
+			title.TextColor3 = self.Enabled and Color3.new(1, 1, 1) or color.Dark(uipallet.Text, 0.31)
 			button.BackgroundColor3 = self.Enabled and color.Light(uipallet.Main, 0.05) or button.BackgroundColor3
 
 			tween:Tween(holder, uipallet.Tween, {
@@ -7879,7 +7879,7 @@ components = {
 				close.BackgroundColor3 = Color3.new(1, 1, 1)
 				close.BackgroundTransparency = 1
 				close.Image = getvapeasset('sakuvape/assets/new/closetiny.png')
-				close.ImageColor3 = color.Light(uipallet.Text, 0.2)
+				close.ImageColor3 = Color3.new(1, 1, 1)
 				close.ImageTransparency = 0.5
 				close.Position = UDim2.new(1, -27, 0, 8)
 				close.Size = UDim2.fromOffset(18, 17)
