@@ -6063,7 +6063,7 @@ run(function()
 				end)
 			end
 		end,
-		Tooltip = 'helps your shitty ass aim'
+		Tooltip = "Polite request: stop aiming like that, this bot is doing the job you clearly can't"
 	})
 
 	Targets = ProjectileAimbot:CreateTargets({
@@ -12787,87 +12787,142 @@ run(function()
 	compactUI.DisplayOrder = 10
 	compactUI.ResetOnSpawn = false
 
-	local mainFrame = Instance.new('Frame')
-	mainFrame.Name = 'MainFrame'
-	mainFrame.Parent = compactUI
-	mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-	mainFrame.BackgroundTransparency = 0.3
-	mainFrame.BorderSizePixel = 0
-	mainFrame.Position = UDim2.new(1, -8, 1, -8)
-	mainFrame.Size = UDim2.new(0, 120, 0, 100)
-	mainFrame.AnchorPoint = Vector2.new(1, 1)
+local mainFrame = Instance.new('Frame')
+mainFrame.Name = 'MainFrame'
+mainFrame.Parent = compactUI
+mainFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
+mainFrame.BackgroundTransparency = 0.15
+mainFrame.BorderSizePixel = 0
+mainFrame.Position = UDim2.new(1, -8, 1, -8)
+mainFrame.Size = UDim2.fromOffset(240, 132)
+mainFrame.AnchorPoint = Vector2.new(1, 1)
 
-	local uicorner = Instance.new('UICorner')
-	uicorner.CornerRadius = UDim.new(0, 8)
-	uicorner.Parent = mainFrame
+local uicorner = Instance.new('UICorner')
+uicorner.CornerRadius = UDim.new(0, 10)
+uicorner.Parent = mainFrame
 
-	local title = Instance.new('TextLabel')
-	title.Name = 'Title'
-	title.Parent = mainFrame
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, 0, 0, 25)
-	title.Position = UDim2.new(0, 0, 0, 5)
-	title.Text = "GEN ESP"
-	title.TextColor3 = Color3.fromRGB(255, 255, 255)
-	title.TextSize = 14
-	title.Font = Enum.Font.GothamBold
-	title.TextStrokeTransparency = 0.5
-	title.TextStrokeColor3 = Color3.new(0, 0, 0)
+pcall(function()
+    local stroke = Instance.new('UIStroke')
+    stroke.Color = Color3.fromRGB(255, 255, 255)
+    stroke.Transparency = 0.85
+    stroke.Thickness = 1
+    stroke.Parent = mainFrame
+end)
 
-	local diamondFrame = Instance.new('Frame')
-	diamondFrame.Name = 'DiamondFrame'
-	diamondFrame.Parent = mainFrame
-	diamondFrame.BackgroundTransparency = 1
-	diamondFrame.Size = UDim2.new(1, -20, 0, 25)
-	diamondFrame.Position = UDim2.new(0, 10, 0, 35)
+local accent = Instance.new('Frame')
+accent.Name = 'Accent'
+accent.Parent = mainFrame
+accent.Size = UDim2.fromOffset(4, 20)
+accent.Position = UDim2.new(0, 12, 0, 12)
+accent.BackgroundColor3 = Color3.fromRGB(85, 200, 255)
+accent.BorderSizePixel = 0
+local accentCorner = Instance.new('UICorner')
+accentCorner.CornerRadius = UDim.new(1, 0)
+accentCorner.Parent = accent
 
-	local diamondIcon = Instance.new('ImageLabel')
-	diamondIcon.Name = 'DiamondIcon'
-	diamondIcon.Parent = diamondFrame
-	diamondIcon.BackgroundTransparency = 1
-	diamondIcon.Size = UDim2.new(0, 18, 0, 18)
-	diamondIcon.Position = UDim2.new(0, 0, 0.5, -9)
-	diamondIcon.Image = bedwars.getIcon({itemType = 'diamond'}, true)
+local title = Instance.new('TextLabel')
+title.Name = 'Title'
+title.Parent = mainFrame
+title.BackgroundTransparency = 1
+title.Size = UDim2.new(1, -28, 0, 20)
+title.Position = UDim2.new(0, 24, 0, 10)
+title.Text = 'GEN ESP'
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextSize = 15
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextStrokeTransparency = 0.5
+title.TextStrokeColor3 = Color3.new(0, 0, 0)
 
-	local diamondTimer = Instance.new('TextLabel')
-	diamondTimer.Name = 'DiamondTimer'
-	diamondTimer.Parent = diamondFrame
-	diamondTimer.BackgroundTransparency = 1
-	diamondTimer.Size = UDim2.new(1, -25, 1, 0)
-	diamondTimer.Position = UDim2.new(0, 25, 0, 0)
-	diamondTimer.Text = "00"
-	diamondTimer.TextColor3 = Color3.fromRGB(85, 200, 255)
-	diamondTimer.TextSize = 18
-	diamondTimer.Font = Enum.Font.GothamBold
-	diamondTimer.TextXAlignment = Enum.TextXAlignment.Left
+local diamondFrame = Instance.new('Frame')
+diamondFrame.Name = 'DiamondFrame'
+diamondFrame.Parent = mainFrame
+diamondFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+diamondFrame.BackgroundTransparency = 0.93
+diamondFrame.BorderSizePixel = 0
+diamondFrame.Size = UDim2.new(1, -28, 0, 30)
+diamondFrame.Position = UDim2.new(0, 14, 0, 44)
 
-	local emeraldFrame = Instance.new('Frame')
-	emeraldFrame.Name = 'EmeraldFrame'
-	emeraldFrame.Parent = mainFrame
-	emeraldFrame.BackgroundTransparency = 1
-	emeraldFrame.Size = UDim2.new(1, -20, 0, 25)
-	emeraldFrame.Position = UDim2.new(0, 10, 0, 65)
+local diamondCorner = Instance.new('UICorner')
+diamondCorner.CornerRadius = UDim.new(0, 8)
+diamondCorner.Parent = diamondFrame
 
-	local emeraldIcon = Instance.new('ImageLabel')
-	emeraldIcon.Name = 'EmeraldIcon'
-	emeraldIcon.Parent = emeraldFrame
-	emeraldIcon.BackgroundTransparency = 1
-	emeraldIcon.Size = UDim2.new(0, 18, 0, 18)
-	emeraldIcon.Position = UDim2.new(0, 0, 0.5, -9)
-	emeraldIcon.Image = bedwars.getIcon({itemType = 'emerald'}, true)
+local diamondIcon = Instance.new('ImageLabel')
+diamondIcon.Name = 'DiamondIcon'
+diamondIcon.Parent = diamondFrame
+diamondIcon.BackgroundTransparency = 1
+diamondIcon.Size = UDim2.fromOffset(20, 20)
+diamondIcon.Position = UDim2.new(0, 8, 0.5, -10)
+diamondIcon.Image = bedwars.getIcon({itemType = 'diamond'}, true)
 
-	local emeraldTimer = Instance.new('TextLabel')
-	emeraldTimer.Name = 'EmeraldTimer'
-	emeraldTimer.Parent = emeraldFrame
-	emeraldTimer.BackgroundTransparency = 1
-	emeraldTimer.Size = UDim2.new(1, -25, 1, 0)
-	emeraldTimer.Position = UDim2.new(0, 25, 0, 0)
-	emeraldTimer.Text = "00"
-	emeraldTimer.TextColor3 = Color3.fromRGB(0, 255, 100)
-	emeraldTimer.TextSize = 18
-	emeraldTimer.Font = Enum.Font.GothamBold
-	emeraldTimer.TextXAlignment = Enum.TextXAlignment.Left
+local diamondLabel = Instance.new('TextLabel')
+diamondLabel.Name = 'DiamondLabel'
+diamondLabel.Parent = diamondFrame
+diamondLabel.BackgroundTransparency = 1
+diamondLabel.Size = UDim2.new(0, 80, 1, 0)
+diamondLabel.Position = UDim2.new(0, 36, 0, 0)
+diamondLabel.Text = 'Diamond'
+diamondLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+diamondLabel.TextSize = 12
+diamondLabel.Font = Enum.Font.Gotham
+diamondLabel.TextXAlignment = Enum.TextXAlignment.Left
 
+local diamondTimer = Instance.new('TextLabel')
+diamondTimer.Name = 'DiamondTimer'
+diamondTimer.Parent = diamondFrame
+diamondTimer.BackgroundTransparency = 1
+diamondTimer.Size = UDim2.new(0, 80, 1, 0)
+diamondTimer.Position = UDim2.new(0, 124, 0, 0)
+diamondTimer.Text = '00'
+diamondTimer.TextColor3 = Color3.fromRGB(85, 200, 255)
+diamondTimer.TextSize = 20
+diamondTimer.Font = Enum.Font.GothamBold
+diamondTimer.TextXAlignment = Enum.TextXAlignment.Right
+
+local emeraldFrame = Instance.new('Frame')
+emeraldFrame.Name = 'EmeraldFrame'
+emeraldFrame.Parent = mainFrame
+emeraldFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+emeraldFrame.BackgroundTransparency = 0.93
+emeraldFrame.BorderSizePixel = 0
+emeraldFrame.Size = UDim2.new(1, -28, 0, 30)
+emeraldFrame.Position = UDim2.new(0, 14, 0, 82)
+
+local emeraldCorner = Instance.new('UICorner')
+emeraldCorner.CornerRadius = UDim.new(0, 8)
+emeraldCorner.Parent = emeraldFrame
+
+local emeraldIcon = Instance.new('ImageLabel')
+emeraldIcon.Name = 'EmeraldIcon'
+emeraldIcon.Parent = emeraldFrame
+emeraldIcon.BackgroundTransparency = 1
+emeraldIcon.Size = UDim2.fromOffset(20, 20)
+emeraldIcon.Position = UDim2.new(0, 8, 0.5, -10)
+emeraldIcon.Image = bedwars.getIcon({itemType = 'emerald'}, true)
+
+local emeraldLabel = Instance.new('TextLabel')
+emeraldLabel.Name = 'EmeraldLabel'
+emeraldLabel.Parent = emeraldFrame
+emeraldLabel.BackgroundTransparency = 1
+emeraldLabel.Size = UDim2.new(0, 80, 1, 0)
+emeraldLabel.Position = UDim2.new(0, 36, 0, 0)
+emeraldLabel.Text = 'Emerald'
+emeraldLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+emeraldLabel.TextSize = 12
+emeraldLabel.Font = Enum.Font.Gotham
+emeraldLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local emeraldTimer = Instance.new('TextLabel')
+emeraldTimer.Name = 'EmeraldTimer'
+emeraldTimer.Parent = emeraldFrame
+emeraldTimer.BackgroundTransparency = 1
+emeraldTimer.Size = UDim2.new(0, 80, 1, 0)
+emeraldTimer.Position = UDim2.new(0, 124, 0, 0)
+emeraldTimer.Text = '00'
+emeraldTimer.TextColor3 = Color3.fromRGB(0, 255, 100)
+emeraldTimer.TextSize = 20
+emeraldTimer.Font = Enum.Font.GothamBold
+emeraldTimer.TextXAlignment = Enum.TextXAlignment.Right
 	local diamondTimes = {}
 	local emeraldTimes = {}
 
@@ -13084,10 +13139,10 @@ run(function()
 		emeraldFrame.Visible = showEmerald
 
 		if showDiamond then
-			diamondFrame.Position = UDim2.new(0, 10, 0, 35)
+			diamondFrame.Position = UDim2.new(0, 14, 0, 44)
 		end
 		if showEmerald then
-			emeraldFrame.Position = UDim2.new(0, 10, 0, showDiamond and 65 or 35)
+			emeraldFrame.Position = UDim2.new(0, 14, 0, showDiamond and 82 or 44)
 		end
 
 		diamondTimes[1] = bestDiamondTime ~= math.huge and bestDiamondTime or 0
@@ -13457,24 +13512,24 @@ run(function()
 		Tooltip = 'esp for generators showing timer and items count'
 	})
 
-	UIStyle = GeneratorESP:CreateDropdown({
-		Name = 'UI Style',
-		List = {'Original', 'Compact'},
-		Default = 'Original',
-		Function = function(val)
-			local isOriginal = val == 'Original'
-			if DiamondToggle then DiamondToggle.Object.Visible = isOriginal end
-			if EmeraldToggle then EmeraldToggle.Object.Visible = isOriginal end
-			if TeamGenToggle then TeamGenToggle.Object.Visible = isOriginal end
-			if ShowOwnTeamGen then ShowOwnTeamGen.Object.Visible = isOriginal and TeamGenToggle.Enabled end
-			if ShowEnemyTeamGen then ShowEnemyTeamGen.Object.Visible = isOriginal and TeamGenToggle.Enabled end
-			if CompactDiamondToggle then CompactDiamondToggle.Object.Visible = not isOriginal end
-			if CompactEmeraldToggle then CompactEmeraldToggle.Object.Visible = not isOriginal end
-			refreshESP()
-		end,
-		Tooltip = 'pick between the norm billboard esp on generators or a ui with timers for generators '
-	})
+local function applyUIStyle(val)
+    if DiamondToggle then DiamondToggle.Object.Visible = false end
+    if EmeraldToggle then EmeraldToggle.Object.Visible = false end
+    if TeamGenToggle then TeamGenToggle.Object.Visible = false end
+    if ShowOwnTeamGen then ShowOwnTeamGen.Object.Visible = false end
+    if ShowEnemyTeamGen then ShowEnemyTeamGen.Object.Visible = false end
+    if CompactDiamondToggle then CompactDiamondToggle.Object.Visible = true end
+    if CompactEmeraldToggle then CompactEmeraldToggle.Object.Visible = true end
+    refreshESP()
+end
 
+UIStyle = GeneratorESP:CreateDropdown({
+    Name = 'UI Style',
+    List = {'Compact'},
+    Default = 'Compact',
+    Function = applyUIStyle,
+    Tooltip = 'compact generator timer UI'
+})
 	DiamondToggle = GeneratorESP:CreateToggle({
 		Name = 'Diamond',
 		Function = function() refreshESP() end,
@@ -13530,7 +13585,12 @@ run(function()
 		Default = true,
 		Visible = true
 	})
+
+
+	applyUIStyle('Compact')
 end)
+
+
 
 run(function()
 	local VictoriousKitSkins
