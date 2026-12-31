@@ -277,8 +277,8 @@ do
 end
 
 uipallet = {
-	Main = Color3.fromRGB(13, 13, 13),
-	Text = Color3.fromRGB(200, 255, 200),
+	Main = Color3.fromRGB(255, 183, 197),
+	Text = Color3.fromRGB(13, 13, 13),
 	Font = Font.fromEnum(Enum.Font.Arial),
 	FontSemiBold = Font.fromEnum(Enum.Font.Arial, Enum.FontWeight.SemiBold),
 	Tween = TweenInfo.new(0.15, Enum.EasingStyle.Linear)
@@ -5255,7 +5255,7 @@ components = {
 		function component:Color(hue, sat, val, isRainbow)
 			if self.Enabled then
 				tween:Cancel(holder)
-				holder.BackgroundColor3 = isRainbow and Color3.fromHSV(vape:Color((hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(hue, sat, val)
+				holder.BackgroundColor3 = Color3.fromRGB(13, 13, 13)
 			end
 		end
 
@@ -5264,7 +5264,7 @@ components = {
 			self.Enabled = not self.Enabled
 
 			tween:Tween(holder, uipallet.Tween, {
-				BackgroundColor3 = self.Enabled and (isRainbow and Color3.fromHSV(vape:Color((vape.GUIColor.Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)) or (isHover and color.Light(uipallet.Main, 0.37) or color.Light(uipallet.Main, 0.14))
+				BackgroundColor3 = self.Enabled and Color3.fromRGB(13, 13, 13) or (isHover and color.Light(uipallet.Main, 0.37) or color.Light(uipallet.Main, 0.14))
 			})
 
 			tween:Tween(knob, uipallet.Tween, {
@@ -8086,7 +8086,7 @@ components = {
 		function component:Color(hue, sat, val, isRainbow)
 			if self.Enabled then
 				tween:Cancel(holder)
-				holder.BackgroundColor3 = isRainbow and Color3.fromHSV(vape:Color((hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(hue, sat, val)
+				holder.BackgroundColor3 = Color3.fromRGB(13, 13, 13)
 			end
 		end
 
@@ -8115,7 +8115,7 @@ components = {
 			self.Enabled = not self.Enabled
 
 			tween:Tween(holder, uipallet.Tween, {
-				BackgroundColor3 = self.Enabled and (isRainbow and Color3.fromHSV(vape:Color((vape.GUIColor.Hue - (self.Index * 0.075)) % 1)) or Color3.fromHSV(vape.GUIColor.Hue, vape.GUIColor.Sat, vape.GUIColor.Value)) or (isHover and color.Light(uipallet.Main, 0.37) or color.Light(uipallet.Main, 0.14))
+				BackgroundColor3 = self.Enabled and Color3.fromRGB(13, 13, 13) or (isHover and color.Light(uipallet.Main, 0.37) or color.Light(uipallet.Main, 0.14))
 			})
 
 			tween:Tween(knob, uipallet.Tween, {
