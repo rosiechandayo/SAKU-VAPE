@@ -18801,53 +18801,6 @@ run(function()
 	NoSlow = AutoConsume:CreateToggle({Name = 'No Slow', Default = false})
 end)
 
-run(function()
-	local oldStart
-	local wrappedStart
-	local savedDurations = setmetatable({}, {__mode = 'k'})
-	local FastConsume
-
-	local function getRatio()
-		return 0.67
-	end
-
-	FastConsume = vape.Categories.Inventory:CreateModule({
-		Name = 'FastConsume',
-		Function = function(callback)
-			if callback then
-				if oldStart then return end
-				local class = bedwars.ClickHold
-				if not class or type(class.startClick) ~= 'function' then return end
-				oldStart = class.startClick
-				getgenv().aeroFastConsumeRatio = getRatio()
-				wrappedStart = function(self, ...)
-					local hand = lplr.Character and lplr.Character:FindFirstChild('HandInvItem')
-					local tool = (hand and hand.Value) or (store.hand and store.hand.tool)
-					local meta = tool and bedwars.ItemMeta and bedwars.ItemMeta[tool.Name]
-					if meta and meta.consumable and type(self.durationSeconds) == 'number' then
-						local original = savedDurations[self] or self.durationSeconds
-						savedDurations[self] = original
-						self.durationSeconds = math.max(original * getRatio(), 0.05)
-					end
-					return oldStart(self, ...)
-				end
-				class.startClick = wrappedStart
-			else
-				getgenv().aeroFastConsumeRatio = nil
-				if oldStart and bedwars.ClickHold and bedwars.ClickHold.startClick == wrappedStart then
-					bedwars.ClickHold.startClick = oldStart
-				end
-				oldStart = nil
-				wrappedStart = nil
-				for obj, original in pairs(savedDurations) do
-					obj.durationSeconds = original
-					savedDurations[obj] = nil
-				end
-			end
-		end,
-		Tooltip = 'shortens the client consume hold; server timing still applies'
-	})
-end)
 
 run(function()
     local BedPlates
