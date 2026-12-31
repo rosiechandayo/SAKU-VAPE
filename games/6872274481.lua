@@ -10629,7 +10629,7 @@ run(function()
 
 	NameBox = StreamerMode:CreateTextBox({
 		Name = 'name',
-		Default = 'aerov4 is so tuff',
+		Default = 'sakura nyaa',
 		Placeholder = 'type a name...',
 		Function = reload
 	})
@@ -12559,6 +12559,7 @@ run(function()
 	Loot = NameTags:CreateToggle({
 		Name = 'Loot',
 		Tooltip = 'shows how much iron/diamond/emerald they got',
+		Visible = false,
 		Function = function()
 			if NameTags.Enabled then
 				NameTags:Toggle()
@@ -12687,6 +12688,7 @@ run(function()
 	StreamProof = NameTags:CreateToggle({
 		Name = 'Stream Proof',
 		Default = false,
+		Visible = false,
 		Tooltip = 'uses drawing api so its stream proof if u record within roblox (text only, no icons)',
 		Function = function()
 			if NameTags.Enabled then
