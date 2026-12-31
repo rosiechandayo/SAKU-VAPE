@@ -1,4 +1,19 @@
 --This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
+local lastErrorNotify = {}
+
+local function notifyError(message, duration, kind)
+	message = tostring(message)
+	local now = os.clock()
+	if lastErrorNotify[message] and now - lastErrorNotify[message] < 5 then return end
+	lastErrorNotify[message] = now
+	warn('[sakurav4] ' .. message)
+	pcall(function()
+		local v = shared.vape or getgenv().vape
+		if v and v.CreateNotification then
+			v:CreateNotification('sakurav4', message, duration or 10, kind or 'alert')
+		end
+	end)
+end
 local runDepth, runCount = 0, 0
 local run = function(func)
 	if runDepth == 0 then
@@ -11,7 +26,7 @@ local run = function(func)
 	local ok, err = pcall(func)
 	runDepth -= 1
 	if not ok then
-		warn('[aerov4] module failed to load: ' .. tostring(err))
+		notifyError('module failed to load: ' .. tostring(err))
 	end
 end
 task.wait()
@@ -1224,7 +1239,7 @@ run(function()
 		if ok then
 			loaded[name] = res
 		else
-			warn('[aerov4] bedwars.' .. name .. ' failed to load: ' .. tostring(res))
+			notifyError('bedwars.' .. name .. ' failed to load: ' .. tostring(res))
 		end
 	end
 	loaded.ItemMeta = loaded.ItemMeta or {}
@@ -1458,7 +1473,7 @@ run(function()
 		if shared.vape ~= vape then return end
 		for name in remoteNames do
 			if remotes[name] == '' then
-				notif('aerov4', 'couldnt grab remote ' .. name:lower() .. ' so some stuff might not work rn', 10, 'alert')
+				notif('sakurav4', 'couldnt grab remote ' .. name:lower() .. ' so some stuff might not work rn', 10, 'alert')
 			end
 		end
 	end)
@@ -2028,7 +2043,7 @@ run(function()
 	local function safeUpdateStore(new, old)
 		local ok, err = pcall(updateStore, new, old)
 		if not ok then
-			warn('[aerov4] store update failed: ' .. tostring(err))
+			notifyError('store update failed: ' .. tostring(err))
 		end
 	end
 	local storeChanged = bedwars.Store.changed:connect(safeUpdateStore)
@@ -8068,7 +8083,7 @@ run(function()
 		burstEquip(remote, back)
 		fast.endAt = os.clock()
 		if not ok then
-			warn('[aerov4] Killaura fast hits: ' .. tostring(err))
+			notifyError('Killaura fast hits: ' .. tostring(err))
 		end
 		local gen = fast.gen
 		task.delay(rttNow() + 0.3, function()
@@ -8823,7 +8838,7 @@ run(function()
 			while Killaura and Killaura.Enabled do
 				local ok, err = pcall(step)
 				if not ok then
-					warn('[aerov4] Killaura error: ' .. tostring(err))
+					notifyError('Killaura error: ' .. tostring(err))
 					task.wait()
 				end
 			end
@@ -8949,7 +8964,7 @@ run(function()
 				repeat
 					local ok, err = pcall(step)
 					if not ok then
-						warn('[aerov4] Killaura error: ' .. tostring(err))
+						notifyError('Killaura error: ' .. tostring(err))
 						task.wait(0.2)
 					end
 				until not Killaura.Enabled or fast.gen ~= myGen
@@ -15201,14 +15216,14 @@ run(function()
 	end
 
 	local function cleanupVisuals()
-		destroyNamed(PlayerGui, "aerov4KitRender")
-		destroyNamed(PlayerGui, "aerov4KitIcon")
-		destroyNamed(PlayerGui, "aerov4KitLevel")
-		destroyNamed(PlayerGui, "aerov4LastKit")
+		destroyNamed(PlayerGui, "sakurav4KitRender")
+		destroyNamed(PlayerGui, "sakurav4KitIcon")
+		destroyNamed(PlayerGui, "sakurav4KitLevel")
+		destroyNamed(PlayerGui, "sakurav4LastKit")
 	end
 
 	local function cleanupLastMatch()
-		destroyNamed(PlayerGui, "aerov4LastKit")
+		destroyNamed(PlayerGui, "sakurav4LastKit")
 	end
 
 	local function extractHistory(payload)
@@ -15533,10 +15548,10 @@ run(function()
 		if not host or not host.Parent then return end
 		unclip(host)
 
-		local icon = host:FindFirstChild("aerov4KitRender")
+		local icon = host:FindFirstChild("sakurav4KitRender")
 		if not icon then
 			icon = Instance.new("ImageLabel")
-			icon.Name = "aerov4KitRender"
+			icon.Name = "sakurav4KitRender"
 			icon.AnchorPoint = Vector2.new(1, 0.5)
 			icon.Position = UDim2.new(1.05, 0, 0.5, 0)
 			icon.Size = UDim2.new(1.5, 0, 1.5, 0)
@@ -15569,10 +15584,10 @@ run(function()
 		if not nameLabel then return end
 		unclip(nameLabel)
 
-		local levelLabel = nameLabel:FindFirstChild("aerov4KitLevel")
+		local levelLabel = nameLabel:FindFirstChild("sakurav4KitLevel")
 		if not levelLabel then
 			levelLabel = Instance.new("TextLabel")
-			levelLabel.Name = "aerov4KitLevel"
+			levelLabel.Name = "sakurav4KitLevel"
 			levelLabel.AnchorPoint = Vector2.new(0, 0.5)
 			levelLabel.Position = UDim2.new(1, 5, 0.5, 0)
 			levelLabel.Size = UDim2.fromOffset(44, 15)
@@ -15598,7 +15613,7 @@ run(function()
 	local function createLastMatchBadge(host, plr, slot)
 		slot = slot or 1
 		local badge = Instance.new("Frame")
-		badge.Name = "aerov4LastKit"
+		badge.Name = "sakurav4LastKit"
 		badge:SetAttribute("UserId", plr.UserId)
 		badge:SetAttribute("Slot", slot)
 		badge.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -15647,7 +15662,7 @@ run(function()
 
 		if not (LastKitToggle and LastKitToggle.Enabled) then
 			for _, old in host:GetChildren() do
-				if old.Name == "aerov4LastKit" then
+				if old.Name == "sakurav4LastKit" then
 					old:Destroy()
 				end
 			end
@@ -15659,7 +15674,7 @@ run(function()
 		local count = LastKitCount and LastKitCount.Value or 1
 		local badges = {}
 		for _, obj in host:GetChildren() do
-			if obj.Name == "aerov4LastKit" then
+			if obj.Name == "sakurav4LastKit" then
 				local slot = obj:GetAttribute("Slot") or 1
 				if slot > count or badges[slot] then
 					obj:Destroy()
@@ -15745,9 +15760,9 @@ run(function()
 	end
 
 	local function ensureParty(host, plr)
-		local icon = host and host:FindFirstChild("aerov4KitRender")
+		local icon = host and host:FindFirstChild("sakurav4KitRender")
 		if not icon then return end
-		local badge = icon:FindFirstChild("aerov4Party")
+		local badge = icon:FindFirstChild("sakurav4Party")
 		local num = PartyToggle and PartyToggle.Enabled and currentPartyNumbers[plr.UserId]
 		if not num then
 			if badge then
@@ -15757,7 +15772,7 @@ run(function()
 		end
 		if not badge then
 			badge = Instance.new("TextLabel")
-			badge.Name = "aerov4Party"
+			badge.Name = "sakurav4Party"
 			badge.AnchorPoint = Vector2.new(1, 0)
 			badge.Position = UDim2.new(1, 2, 0, -2)
 			badge.Size = UDim2.fromOffset(16, 16)
@@ -15794,9 +15809,9 @@ run(function()
 			local mine, theirs = player:GetAttribute("Team"), plr:GetAttribute("Team")
 			if mine and theirs and mine == theirs then
 				local mateHost = findHost(render)
-				destroyNamed(mateHost, "aerov4KitRender")
-				destroyNamed(mateHost, "aerov4KitLevel")
-				destroyNamed(mateHost, "aerov4LastKit")
+				destroyNamed(mateHost, "sakurav4KitRender")
+				destroyNamed(mateHost, "sakurav4KitLevel")
+				destroyNamed(mateHost, "sakurav4LastKit")
 			end
 			return
 		end
@@ -15808,7 +15823,7 @@ run(function()
 		if LevelToggle and LevelToggle.Enabled then
 			ensureLevel(host, plr)
 		else
-			destroyNamed(host, "aerov4KitLevel")
+			destroyNamed(host, "sakurav4KitLevel")
 		end
 		ensureLastMatch(host, plr)
 		if PartyToggle and PartyToggle.Enabled and lastKitCache[plr.UserId] == nil then
@@ -15994,7 +16009,7 @@ run(function()
 			elseif ct == 'unverified' then c.impossible += 1
 			else c.mod += 1 end
 		end
-		getgenv()._aerov4_staffCounts = c
+		getgenv()._sakurav4_staffCounts = c
 		vapeEvents.StaffCountUpdate:Fire()
 	end
 
@@ -23352,7 +23367,7 @@ run(function()
                     if part and (part.Position - localPosition).Magnitude <= range then
                         local success, err = pcall(func, v)
                         if not success then
-                            warn('[aerov4] AutoBeekeeper collect error: ' .. tostring(err))
+                            notifyError('AutoBeekeeper collect error: ' .. tostring(err))
                         end
                         task.wait(0.02)
                     end
@@ -23363,7 +23378,7 @@ run(function()
         repeat
             local ok, err = pcall(step)
             if not ok then
-                warn('[aerov4] AutoBeekeeper collect loop error: ' .. tostring(err))
+                notifyError('AutoBeekeeper collect loop error: ' .. tostring(err))
                 task.wait(1)
             end
         until not Beekeeper.Enabled
@@ -23492,7 +23507,7 @@ run(function()
             while depositRunning and Beekeeper.Enabled and AutoDeposit.Enabled do
                 local ok, err = pcall(step)
                 if not ok then
-                    warn('[aerov4] AutoBeekeeper deposit loop error: ' .. tostring(err))
+                    notifyError('AutoBeekeeper deposit loop error: ' .. tostring(err))
                     task.wait(1)
                 end
             end
@@ -25408,7 +25423,7 @@ run(function()
 				Session.Thread = task.spawn(function()
 					local ok, err = pcall(AutoKitFunctions[Kit], Session)
 					if not ok then
-						warn('[aerov4] autokit ' .. Kit .. ': ' .. tostring(err))
+						notifyError('autokit ' .. Kit .. ': ' .. tostring(err))
 					end
 				end)
 			end
