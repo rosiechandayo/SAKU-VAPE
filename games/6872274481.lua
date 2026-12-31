@@ -26211,7 +26211,7 @@ run(function()
                 task.spawn(function()
                     while AutoGingerbread.Enabled do
                         if tick() >= NextWallPlace then
-                            NextWallPlace = tick() + 0.25
+                            NextWallPlace = tick()
                             tryPlaceWallPads()
                         end
                         task.wait(0.1)
