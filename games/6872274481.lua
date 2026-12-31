@@ -26018,15 +26018,96 @@ run(function()
                 NextWallPlace = 0
                 
                 -- 1. 自動設置ループ
+                local function encodeGumdropFace(normalId)
+                    local faces = {
+                        [Enum.NormalId.Top] = 0,
+                        [Enum.NormalId.Bottom] = 1,
+                        [Enum.NormalId.Front] = 2,
+                        [Enum.NormalId.Back] = 3,
+                        [Enum.NormalId.Left] = 4,
+                        [Enum.NormalId.Right] = 5,
+                    }
+                    return faces[normalId] or 0
+                end
+
+                local function placeGumdropPad(posGrid, wallGrid, normalId)
+                    local blockEngine = bedwars.BlockController
+                    local remotes = bedwars.ClientDamageBlock
+                    if not (blockEngine and remotes) then return false end
+                    local data = encodeGumdropFace(normalId)
+                    local normal = Vector3.FromNormalId(normalId)
+                    local hitPosition = wallGrid * 3 + normal * 1.5
+                    local mouseBlockInfo = {
+                        target = {
+                            blockRef = { blockPosition = wallGrid },
+                            hitPosition = hitPosition,
+                            hitNormal = normal,
+                        },
+                        placementPosition = posGrid,
+                    }
+                    local payload = {
+                        blockType = 'gumdrop_bounce_pad',
+                        position = posGrid,
+                        blockData = data,
+                        mouseBlockInfo = mouseBlockInfo,
+                    }
+                    local ok = pcall(function()
+                        remotes:Get('PlaceBlock'):CallServer(payload)
+                    end)
+                    local created
+                    pcall(function()
+                        created = blockEngine:placeBlock('gumdrop_bounce_pad', posGrid, {
+                            skipCulling = true,
+                            player = lplr,
+                            data = data,
+                            mouseBlockInfo = mouseBlockInfo,
+                            skipSyncEvents = true,
+                        })
+                    end)
+                    if created then
+                        pcall(function()
+                            blockEngine:getStore():removeBlockInstance(created)
+                            created:Destroy()
+                        end)
+                    end
+                    return ok
+                end
+
+                local function ensureGingerEquipped()
+                    if not Switch or not Switch.Enabled then return true end
+                    local item = getItem('gumdrop_bounce_pad')
+                    if not item or not item.tool then return false end
+                    local tool = item.tool
+                    local hand = lplr.Character and lplr.Character:FindFirstChild('HandInvItem')
+                    if (store.hand and store.hand.tool == tool) or (hand and hand.Value == tool) then
+                        return true
+                    end
+                    local slot = getHotbar(tool)
+                    if slot then
+                        hotbarSwitch(slot)
+                    else
+                        switchItem(tool, 0.05)
+                    end
+                    local deadline = os.clock() + 0.6
+                    repeat
+                        task.wait(0.03)
+                        hand = lplr.Character and lplr.Character:FindFirstChild('HandInvItem')
+                    until (hand and hand.Value == tool) or os.clock() > deadline
+                    return hand and hand.Value == tool
+                end
+
                 task.spawn(function()
                     while AutoGingerbread.Enabled do
                         if Place.Enabled and entitylib.isAlive and hasGingerbreadKit() and canPlace() then
                             if tick() >= NextPlace and getItem('gumdrop_bounce_pad') then
                                 local root = entitylib.character.RootPart
                                 local pos = roundPos(root.Position - Vector3.new(0, entitylib.character.HipHeight + 1.5, 0))
-                                
+
                                 if not getPlacedBlock(pos) then
                                     NextPlace = tick() + math.max(PlaceDelay.Value, 1 / getPlaceCPS())
+                                    if Switch and Switch.Enabled then
+                                        ensureGingerEquipped()
+                                    end
                                     pcall(bedwars.placeBlock, pos, 'gumdrop_bounce_pad')
                                 end
                             end
@@ -26041,58 +26122,87 @@ run(function()
                     local character = entitylib.character
                     local root = character and character.RootPart
                     if not root then return end
-                    local center = roundPos(root.Position)
-                    local hip = character.HipHeight or 5
-                    local feetY = roundPos(Vector3.new(0, root.Position.Y - hip, 0)).Y
-                    local bodyBottom = root.Position.Y - hip
-                    local function insideBody(pos)
-                        local lp = pos - root.Position
-                        if lp.Y < bodyBottom - 1 or lp.Y > root.Position.Y + 3 then return false end
-                        return math.abs(lp.X) <= 2.5 and math.abs(lp.Z) <= 2.5
-                    end
-                    local cands, seen = {}, {}
-                    local function add(pos)
-                        local key = pos.X .. '|' .. pos.Y .. '|' .. pos.Z
-                        if seen[key] then return end
-                        seen[key] = true
-                        table.insert(cands, pos)
-                    end
-                    for dx = -2, 2 do
-                        for dz = -2, 2 do
-                            if dx ~= 0 or dz ~= 0 then
-                                add(Vector3.new(center.X + dx * 3, feetY, center.Z + dz * 3))
-                                add(Vector3.new(center.X + dx * 3, feetY + 3, center.Z + dz * 3))
-                            end
-                        end
-                    end
+                    local blockEngine = bedwars.BlockController
+                    local store = blockEngine and blockEngine:getStore()
+                    if not store then return end
+                    local bodyBottom = root.Position.Y - (character.HipHeight or 5)
+
                     local look = root.CFrame.LookVector
                     local flat = Vector3.new(look.X, 0, look.Z)
-                    if flat.Magnitude > 0.01 then
+                    if flat.Magnitude < 0.01 then
+                        flat = Vector3.new(0, 0, -1)
+                    else
                         flat = flat.Unit
-                        for i = 1, 3 do
-                            add(Vector3.new(center.X + flat.X * i * 3, feetY, center.Z + flat.Z * i * 3))
-                            add(Vector3.new(center.X + flat.X * i * 3, feetY + 3, center.Z + flat.Z * i * 3))
+                    end
+                    local right = Vector3.new(-flat.Z, 0, flat.X)
+                    local dirs = {
+                        flat,
+                        -flat,
+                        right,
+                        -right,
+                        (flat + right).Unit,
+                        (flat - right).Unit,
+                        (-flat + right).Unit,
+                        (-flat - right).Unit,
+                    }
+                    local wallNormals = {
+                        Enum.NormalId.Front,
+                        Enum.NormalId.Back,
+                        Enum.NormalId.Left,
+                        Enum.NormalId.Right,
+                    }
+                    local params = RaycastParams.new()
+                    params.FilterType = Enum.RaycastFilterType.Exclude
+                    params.FilterDescendantsInstances = {character}
+
+                    local candidates, seen = {}, {}
+                    local function tryHit(origin, dir)
+                        local result = workspace:Raycast(origin, dir * 30, params)
+                        if not result then return end
+                        local normal = result.Normal
+                        if math.abs(normal.Y) > 0.01 then return end
+                        local hitInstance = blockEngine:getBlockInstanceFromChild(result.Instance) or result.Instance
+                        local wallGrid = blockEngine:getBlockPosition(hitInstance.Position)
+                        if not store:getBlockAt(wallGrid) then return end
+                        local normalId
+                        for _, id in ipairs(wallNormals) do
+                            if (Vector3.FromNormalId(id) - normal).Magnitude < 0.01 then
+                                normalId = id
+                                break
+                            end
+                        end
+                        if not normalId then return end
+                        local posGrid = wallGrid + Vector3.FromNormalId(normalId)
+                        local key = posGrid.X .. '|' .. posGrid.Y .. '|' .. posGrid.Z
+                        if seen[key] then return end
+                        seen[key] = true
+                        if store:getBlockAt(posGrid) then return end
+                        local worldPos = posGrid * 3
+                        local lp = worldPos - root.Position
+                        if math.abs(lp.X) <= 2.5 and math.abs(lp.Z) <= 2.5 and lp.Y > bodyBottom - 1 and lp.Y < root.Position.Y + 3 then
+                            return
+                        end
+                        local dist = (worldPos - root.Position).Magnitude
+                        if dist > 6 then return end
+                        table.insert(candidates, {pos = posGrid, wall = wallGrid, normal = normalId, dist = dist})
+                    end
+
+                    for _, dir in ipairs(dirs) do
+                        for _, offset in ipairs({-3, 0, 3}) do
+                            tryHit(root.Position + Vector3.new(0, offset, 0), dir)
                         end
                     end
-                    table.sort(cands, function(a, b)
-                        return (a - center).Magnitude < (b - center).Magnitude
-                    end)
+
+                    table.sort(candidates, function(a, b) return a.dist < b.dist end)
+
                     local placed = 0
-                    local neighbors = {Vector3.new(3, 0, 0), Vector3.new(-3, 0, 0), Vector3.new(0, 0, 3), Vector3.new(0, 0, -3)}
-                    for _, pos in ipairs(cands) do
-                        if placed < 2 and not insideBody(pos) then
-                            if not getPlacedBlock(pos) then
-                                local wall = false
-                                for _, d in ipairs(neighbors) do
-                                    if getPlacedBlock(pos + d) then
-                                        wall = true
-                                        break
-                                    end
-                                end
-                                if wall then
-                                    pcall(bedwars.placeBlock, pos, 'gumdrop_bounce_pad')
-                                    placed = placed + 1
-                                end
+                    for _, c in ipairs(candidates) do
+                        if placed >= 2 then break end
+                        if not store:getBlockAt(c.pos) then
+                            if not ensureGingerEquipped() then break end
+                            if placeGumdropPad(c.pos, c.wall, c.normal) then
+                                placed = placed + 1
+                                task.wait(0.1)
                             end
                         end
                     end
