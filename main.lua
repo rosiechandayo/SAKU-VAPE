@@ -80,7 +80,10 @@ local function finishLoading()
 	if not shared.vapereload then
 		if not vape.Categories then return end
 		if vape.Categories.Main.Options['GUI bind indicator'].Enabled then
-			vape:CreateNotification('Finished Loading', vape.VapeButton and 'Press the button in the top right to open GUI' or 'Press '..table.concat(vape.Keybind, ' + '):upper()..' to open GUI', 5)
+			local bindText = vape.VapeButton and 'Press the button in the top right to open GUI'
+				or (vape.Keybind and 'Press '..table.concat(vape.Keybind, ' + '):upper()..' to open GUI'
+				or 'Press the GUI bind to open GUI')
+			vape:CreateNotification('Finished Loading', bindText, 5)
 		end
 	end
 end
