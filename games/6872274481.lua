@@ -4282,10 +4282,7 @@ run(function()
 	local Chance
 	local VoidKB
 	local VoidHorizontal
-	local AFKTime
-	local AFKCheck
 	local old = nil
-	local modifiedKnockback = nil
 	local rand = Random.new()
 	local lastVoidCheck = 0
 	local lastVoidPosition
@@ -4356,7 +4353,7 @@ run(function()
 					old(root, mass, dir, clone, unpack(args))
 				end))
 
-				modifiedKnockback = function(root, mass, dir, knockback, ...)
+				bedwars.KnockbackUtil.applyKnockback = function(root, mass, dir, knockback, ...)
 					if nearVoid(root) then
 						local modified = table.clone(knockback or {})
 						modified.horizontal = (modified.horizontal or 1) * (VoidHorizontal.Value / 100)
@@ -4391,11 +4388,9 @@ run(function()
 
 					return old(root, mass, dir, knockback, ...)
 				end
-			bedwars.KnockbackUtil.applyKnockback = modifiedKnockback
 			else
 				bedwars.KnockbackUtil.applyKnockback = old
 				old = nil
-			modifiedKnockback = nil
 			end
 		end
 	})
@@ -4475,31 +4470,6 @@ run(function()
 		Suffix = '%',
 		Darker = true,
 		Visible = false
-	})
-	AFKTime = Velocity:CreateSlider({
-		Name = 'AFK Time',
-		Min = 1,
-		Max = 10,
-		Default = 5,
-		Suffix = 's',
-		Visible = false
-	})
-	AFKCheck = Velocity:CreateToggle({
-		Name = 'AFK CHECK',
-		Default = false,
-		Function = function(enabled)
-			if AFKTime and AFKTime.Object then AFKTime.Object.Visible = enabled end
-			if enabled then
-				task.spawn(function()
-					while AFKCheck.Enabled and Velocity.Enabled do
-						task.wait(math.max(1, AFKTime.Value))
-						if Velocity.Enabled and modifiedKnockback then
-							bedwars.KnockbackUtil.applyKnockback = modifiedKnockback
-						end
-					end
-				end)
-			end
-		end
 	})
 end)
 
@@ -15170,15 +15140,14 @@ end)
 
 run(function()
 	local ViewMatchHistory
-	local nameBox
+
 	ViewMatchHistory = vape.Categories.Utility:CreateModule({
 		Name = "ViewMatchHistory",
 		Function = function(callback)
 			if callback then
 				ViewMatchHistory:Toggle(false)
 				local d = nil
-				local playerName = (nameBox and nameBox.Object and nameBox.Object.Text) or lplr.Name
-				bedwars.MatchHistoryController:requestMatchHistory(playerName):andThen(function(Data)
+				bedwars.MatchHistoryController:requestMatchHistory(lplr.Name):andThen(function(Data)
 					if Data then
 						bedwars.AppController:openApp({app = bedwars.MatchHistoryApp,appId = "MatchHistoryApp",},Data)
 					end
@@ -15188,12 +15157,6 @@ run(function()
 			end
 		end,
 	})																								
-	nameBox = ViewMatchHistory:CreateTextBox({
-		Name = 'Player',
-		Default = lplr.Name,
-		Placeholder = 'player name...',
-		Function = function() end
-	})
 end)
 
 run(function()
