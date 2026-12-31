@@ -1388,6 +1388,20 @@ function vape:LoadGUI()
 		Tooltip = 'Change the bind of the GUI'
 	})
 
+	vape.Categories.Main.Options = vape.Categories.Main.Options or {}
+	local function mergeMainOptions(source)
+		if source and source.Options then
+			for name, option in pairs(source.Options) do
+				vape.Categories.Main.Options[name] = option
+			end
+		end
+	end
+	mergeMainOptions(vape.Categories.Main.Settings)
+	mergeMainOptions(general)
+	mergeMainOptions(modules)
+	mergeMainOptions(guipane)
+	mergeMainOptions(notifpane)
+
 	run(function()
 		local Sort
 		local FontOption
@@ -8141,6 +8155,8 @@ components = {
 		return component
 	end,
 }
+
+components.TwoSlider = components.RangeSlider
 
 vape.Components = setmetatable(components, {
 	__newindex = function(_, index, callback)
