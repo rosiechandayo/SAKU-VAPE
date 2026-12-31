@@ -3,7 +3,7 @@ local vape = {
 	ActiveBinds = {},
 	Categories = {},
 	GUIColor = {
-		Hue = 0.46,
+		Hue = 0.92,
 		Sat = 0.96,
 		Value = 0.52
 	},
@@ -1401,6 +1401,9 @@ function vape:LoadGUI()
 	mergeMainOptions(modules)
 	mergeMainOptions(guipane)
 	mergeMainOptions(notifpane)
+	for _, pane in pairs(vape.Settings) do
+		mergeMainOptions(pane)
+	end
 
 	run(function()
 		local Sort
