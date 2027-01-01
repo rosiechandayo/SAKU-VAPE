@@ -25979,6 +25979,205 @@ run(function()
 	Lower = PickupRange:CreateToggle({Name = 'Feet Check'})
 end)
 
+-- AutoBuildUp (skid from AetherV3 Blatant/AutoBuildUp.lua)
+run(function()
+	local AutoBuildUp
+	local limitToItems, centreOnBlock, stopAtHeight, tower
+	local towerState = {}
+
+	local BUILD_CPS = 12
+
+	local directions = {
+		Vector3.new(3, 0, 0), Vector3.new(-3, 0, 0), Vector3.new(0, 3, 0),
+		Vector3.new(0, -3, 0), Vector3.new(0, 0, 3), Vector3.new(0, 0, -3)
+	}
+
+	local pending = {}
+	local nextPlacement = 0
+	local startY
+
+	local function buildBlock()
+		local hand = store.hand
+		if hand and hand.toolType == 'block' and hand.tool and (hand.amount or 0) > 0 then return hand.tool.Name end
+		if limitToItems.Enabled then return nil end
+		local wool, amount = getWool()
+		if wool and (amount or 0) > 0 then return wool end
+		for _, item in invItems() do
+			local meta = bedwars.ItemMeta[item.itemType]
+			if meta and meta.block and (item.amount or 0) > 0 then return item.itemType end
+		end
+	end
+
+	local function touchesBlock(position)
+		for _, offset in directions do
+			if getPlacedBlock(position + offset) then return true end
+		end
+		return false
+	end
+
+	local function buildTarget(root, character)
+		local feet = root.Position.Y - (character.HipHeight or 3)
+		local base = bedwars.BlockController:getBlockPosition(Vector3.new(root.Position.X, feet, root.Position.Z))
+		for step = 0, 2 do
+			local world = (base + Vector3.new(0, step, 0)) * 3
+			if not getPlacedBlock(world) then return world end
+		end
+	end
+
+	local function place(position)
+		local key = tostring(position)
+		local request = pending[key]
+		if request and tick() < request.RetryAt then return end
+		if not touchesBlock(position) then return end
+		local ping = lplr:GetNetworkPing()
+		pending[key] = {RetryAt = tick() + math.clamp(0.22 + ping, 0.25, 0.55), Attempts = request and request.Attempts + 1 or 1}
+		nextPlacement = tick() + 1 / BUILD_CPS
+		task.spawn(function()
+			local block = buildBlock()
+			if not block or getPlacedBlock(position) then
+				pending[key] = nil
+				return
+			end
+			bedwars.placeBlock(position, block)
+			task.delay(math.clamp(0.18 + lplr:GetNetworkPing(), 0.22, 0.5), function()
+				local entry = pending[key]
+				if getPlacedBlock(position) or (entry and entry.Attempts >= 3) then pending[key] = nil end
+			end)
+		end)
+	end
+
+	local function centre(root, character, dt)
+		local feet = root.Position.Y - (character.HipHeight or 3)
+		local base = bedwars.BlockController:getBlockPosition(Vector3.new(root.Position.X, feet, root.Position.Z))
+		local offset = Vector3.new(base.X * 3 - root.Position.X, 0, base.Z * 3 - root.Position.Z)
+		if offset.Magnitude < 0.05 or offset.Magnitude > 1.6 then return end
+		root.CFrame += offset * math.min(dt * 12, 1)
+	end
+
+	local function towerHeld()
+		if inputService:GetFocusedTextBox() then return false end
+		if inputService:IsKeyDown(Enum.KeyCode.Space) or inputService:IsKeyDown(Enum.KeyCode.ButtonA) then return true end
+		return inputService.TouchEnabled and entitylib.isAlive and entitylib.character.Humanoid.Jump or false
+	end
+
+	local function towerRelease(state)
+		if state.JumpBlocked then
+			state.JumpBlocked = nil
+			local humanoid = state.Humanoid
+			if humanoid and humanoid.Parent then
+				humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+			end
+			state.Humanoid = nil
+		end
+	end
+
+	local function towerStep(state, options, block)
+		if not (block and entitylib.isAlive and towerHeld()) then
+			towerRelease(state)
+			return nil
+		end
+		local root, humanoid = entitylib.character.RootPart, entitylib.character.Humanoid
+		if options.Method.Value == 'Blatant' then
+			towerRelease(state)
+			local velocity = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(velocity.X, options.Speed.Value, velocity.Z)
+			return 'Blatant'
+		end
+		if state.Humanoid ~= humanoid then
+			towerRelease(state)
+			state.Humanoid = humanoid
+		end
+		if not state.JumpBlocked then
+			state.JumpBlocked = true
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+		end
+		local now = tick()
+		if now < (state.Next or 0) then return 'Legit' end
+		local feet = root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2 - 0.5, 0)
+		local cell = bedwars.BlockController:getBlockPosition(feet) * 3
+		if getPlacedBlock(cell) or not getPlacedBlock(cell - Vector3.new(0, 3, 0)) then return 'Legit' end
+		state.Next = now + 1 / BUILD_CPS
+		task.spawn(bedwars.placeBlock, cell, block)
+		return 'Legit'
+	end
+
+	local function step(dt)
+		if not entitylib.isAlive or not towerHeld() then
+			towerRelease(towerState)
+			startY = nil
+			return
+		end
+		local character = entitylib.character
+		local root = character.RootPart
+		startY = startY or root.Position.Y
+		local block = buildBlock()
+		if stopAtHeight.Value > 0 and root.Position.Y - startY >= stopAtHeight.Value * 3 then
+			towerRelease(towerState)
+			return
+		end
+		if centreOnBlock.Enabled then centre(root, character, dt) end
+		if towerStep(towerState, tower, block) ~= 'Blatant' or tick() < nextPlacement then return end
+		local target = buildTarget(root, character)
+		if target then place(target) end
+	end
+
+	AutoBuildUp = vape.Categories.Blatant:CreateModule({
+		Name = 'AutoBuildUp',
+		Function = function(callback)
+			table.clear(pending)
+			nextPlacement, startY = 0, nil
+			if not callback then
+				towerRelease(towerState)
+				return
+			end
+			AutoBuildUp:Clean(runService.Heartbeat:Connect(step))
+		end,
+		Tooltip = 'Towers up while you hold jump'
+	})
+	AutoBuildUp.ExtraText = function() return tower.Method.Value end
+	tower = {}
+	tower.Method = AutoBuildUp:CreateDropdown({
+		Name = 'Tower Method',
+		List = {'Legit', 'Blatant'},
+		Default = 'Legit',
+		Tooltip = 'Legit - places at your feet\nBlatant - pushes you up fast',
+		Function = function(v)
+			if tower.Speed then
+				tower.Speed.Object.Visible = v == 'Blatant'
+			end
+		end
+	})
+	tower.Speed = AutoBuildUp:CreateSlider({
+		Name = 'Tower Speed',
+		Min = 20,
+		Max = 60,
+		Default = 38,
+		Tooltip = 'How fast you rise while towering'
+	})
+	limitToItems = AutoBuildUp:CreateToggle({
+		Name = 'Limit to Items',
+		Tooltip = 'Only works while holding the item it uses'
+	})
+	centreOnBlock = AutoBuildUp:CreateToggle({
+		Name = 'Centre on Block',
+		Default = true,
+		Tooltip = 'Keeps the tower straight'
+	})
+	stopAtHeight = AutoBuildUp:CreateSlider({
+		Name = 'Stop at Height',
+		Min = 0,
+		Max = 64,
+		Default = 0,
+		Suffix = function(v) return v == 1 and 'block' or 'blocks' end,
+		Tooltip = 'Max tower height, 0 is no limit'
+	})
+	task.defer(function()
+		if tower.Speed and tower.Speed.Object then
+			tower.Speed.Object.Visible = tower.Method.Value == 'Blatant'
+		end
+	end)
+end)
+
 run(function()
     local AutoGingerbread
     local Range, Delay, PlaceDelay
