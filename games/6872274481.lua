@@ -26284,6 +26284,183 @@ run(function()
 	})
 end)
 
+-- LegitScaffold (legit-only scaffold: tower / down / bridge)
+run(function()
+	local LegitScaffold
+	local towerToggle, downToggle, bridgeToggle, cps
+	local pending = {}
+	local nextPlacement = 0
+	local towerState = {}
+
+	local function buildBlock()
+		local hand = store.hand
+		if hand and hand.toolType == 'block' and hand.tool and (hand.amount or 0) > 0 then return hand.tool.Name end
+		local wool, amount = getWool()
+		if wool and (amount or 0) > 0 then return wool end
+		for _, item in invItems() do
+			local meta = bedwars.ItemMeta[item.itemType]
+			if meta and meta.block and (item.amount or 0) > 0 then return item.itemType end
+		end
+	end
+
+	local function getInterval()
+		return cps.Value > 0 and 1 / cps.Value or math.huge
+	end
+
+	local function place(position, blockType)
+		local key = tostring(position)
+		local request = pending[key]
+		if request and tick() < request.RetryAt then return end
+		pending[key] = {RetryAt = tick() + math.clamp(0.22 + lplr:GetNetworkPing(), 0.25, 0.55), Attempts = request and request.Attempts + 1 or 1}
+		nextPlacement = tick() + getInterval()
+		task.spawn(function()
+			if getPlacedBlock(position) then
+				pending[key] = nil
+				return
+			end
+			bedwars.placeBlock(position, blockType)
+			task.delay(math.clamp(0.18 + lplr:GetNetworkPing(), 0.22, 0.5), function()
+				local entry = pending[key]
+				if getPlacedBlock(position) or (entry and entry.Attempts >= 3) then pending[key] = nil end
+			end)
+		end)
+	end
+
+	local function towerHeld()
+		if inputService:GetFocusedTextBox() then return false end
+		if inputService:IsKeyDown(Enum.KeyCode.Space) or inputService:IsKeyDown(Enum.KeyCode.ButtonA) then return true end
+		return inputService.TouchEnabled and entitylib.isAlive and entitylib.character.Humanoid.Jump or false
+	end
+
+	local function towerRelease(state)
+		if state.JumpBlocked then
+			state.JumpBlocked = nil
+			local humanoid = state.Humanoid
+			if humanoid and humanoid.Parent then
+				humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+			end
+			state.Humanoid = nil
+		end
+	end
+
+	local function towerStep(state, block, humanoid, root)
+		if state.Humanoid ~= humanoid then
+			towerRelease(state)
+			state.Humanoid = humanoid
+		end
+		if not state.JumpBlocked then
+			state.JumpBlocked = true
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+		end
+		if tick() < nextPlacement then return end
+		local feet = root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2 - 0.5, 0)
+		local cell = bedwars.BlockController:getBlockPosition(feet) * 3
+		if getPlacedBlock(cell) or not getPlacedBlock(cell - Vector3.new(0, 3, 0)) then return end
+		place(cell, block)
+	end
+
+	local function downHeld()
+		if inputService:GetFocusedTextBox() then return false end
+		return inputService:IsKeyDown(Enum.KeyCode.LeftShift) or inputService:IsKeyDown(Enum.KeyCode.RightShift)
+	end
+
+	local function downTarget(root, humanoid)
+		local feet = root.Position.Y - (humanoid.HipHeight or 3)
+		local base = bedwars.BlockController:getBlockPosition(Vector3.new(root.Position.X, feet, root.Position.Z))
+		for step = 1, 2 do
+			local world = (base - Vector3.new(0, step, 0)) * 3
+			if not getPlacedBlock(world) then return world end
+		end
+	end
+
+	local function bridgeTarget(root, humanoid)
+		local velocity = root.AssemblyLinearVelocity
+		local flat = Vector3.new(velocity.X, 0, velocity.Z)
+		if flat.Magnitude < 1 then return end
+		local dir = Vector3.new(math.round(flat.X), 0, math.round(flat.Z))
+		if dir.Magnitude < 1 then return end
+		local bottom = root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2 - 0.05, 0)
+		local support = bedwars.BlockController:getBlockPosition(bottom)
+		local front = (support + dir) * 3
+		if getPlacedBlock(front) then return end
+		if getPlacedBlock(front - Vector3.new(0, 3, 0)) then return end
+		local along = (root.Position - support * 3):Dot(dir)
+		if along < 0.8 then return end
+		return front
+	end
+
+	local function step()
+		if not entitylib.isAlive then
+			towerRelease(towerState)
+			return
+		end
+		local character = entitylib.character
+		local humanoid = character.Humanoid
+		local root = character.RootPart
+		local block = buildBlock()
+		if not block then
+			towerRelease(towerState)
+			return
+		end
+		local towerActive = false
+		if towerToggle.Enabled and towerHeld() then
+			towerActive = true
+			towerStep(towerState, block, humanoid, root)
+		else
+			towerRelease(towerState)
+		end
+		if tick() < nextPlacement then return end
+		if downToggle.Enabled and downHeld() and humanoid.FloorMaterial == Enum.Material.Air then
+			local velocity = root.AssemblyLinearVelocity
+			if velocity.Y < 0 then
+				local target = downTarget(root, humanoid)
+				if target then place(target, block) return end
+			end
+		end
+		if bridgeToggle.Enabled and not towerActive and humanoid.FloorMaterial ~= Enum.Material.Air then
+			local target = bridgeTarget(root, humanoid)
+			if target then place(target, block) end
+		end
+	end
+
+	LegitScaffold = vape.Categories.Utility:CreateModule({
+		Name = 'LegitScaffold',
+		Function = function(callback)
+			table.clear(pending)
+			nextPlacement = 0
+			if not callback then
+				towerRelease(towerState)
+				return
+			end
+			LegitScaffold:Clean(runService.Heartbeat:Connect(step))
+		end,
+		Tooltip = 'Fully legit scaffold: hold jump to tower, shift + fall to go down, walk to edges to bridge'
+	})
+	towerToggle = LegitScaffold:CreateToggle({
+		Name = 'Tower',
+		Default = true,
+		Tooltip = 'Same as AutoBuildUp Legit: hold jump to tower up'
+	})
+	downToggle = LegitScaffold:CreateToggle({
+		Name = 'Down',
+		Default = true,
+		Tooltip = 'Same as AutoBuildDown Legit: hold shift and fall to go down'
+	})
+	bridgeToggle = LegitScaffold:CreateToggle({
+		Name = 'Bridge',
+		Default = true,
+		Tooltip = 'Places at the edge in front of you as you walk, like a legit bridge'
+	})
+	cps = LegitScaffold:CreateSlider({
+		Name = 'CPS',
+		Min = 0,
+		Max = 12,
+		Default = 12,
+		Suffix = 'cps',
+		Tooltip = 'Block placement rate, 0 disables placing'
+	})
+end)
+
 run(function()
     local AutoGingerbread
     local Range, Delay, PlaceDelay
