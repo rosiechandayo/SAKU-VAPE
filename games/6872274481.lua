@@ -26111,6 +26111,10 @@ run(function()
 		local root = character.RootPart
 		startY = startY or root.Position.Y
 		local block = buildBlock()
+		if not block then
+			towerRelease(towerState)
+			return
+		end
 		if stopAtHeight.Value > 0 and root.Position.Y - startY >= stopAtHeight.Value * 3 then
 			towerRelease(towerState)
 			return
