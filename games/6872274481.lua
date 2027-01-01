@@ -19899,7 +19899,7 @@ Highlight = PearlChase:CreateToggle({
 end)
 
 
--- AutoSuffocate (original): traps nearby enemies in a block cage
+-- AutoSuffocate (original): chases enemies with a 2-block stack on their head
 run(function()
 	local AutoSuffocate
 	local mode, range
@@ -19955,43 +19955,48 @@ run(function()
 		return found
 	end
 
-	local function placeCageCell(worldPos, blockType)
-		local key = tostring(worldPos)
+	local function placeDirect(cell, blockType)
+		local key = tostring(cell)
 		local request = pending[key]
 		if request and tick() < request.RetryAt then return false end
 		pending[key] = {RetryAt = tick() + math.clamp(0.22 + lplr:GetNetworkPing(), 0.3, 0.7), Attempts = request and request.Attempts + 1 or 1}
 		nextPlacement = tick() + 1 / getCps()
 		task.spawn(function()
-			if getPlacedBlock(worldPos) then
+			if getPlacedBlock(cell * 3) then
 				pending[key] = nil
 				return
 			end
-			bedwars.placeBlock(worldPos, blockType)
+			local remote = bedwars.ClientDamageBlock and bedwars.ClientDamageBlock:Get('PlaceBlock')
+			if remote then
+				remote:CallServer({
+					blockType = blockType,
+					position = cell,
+					blockData = 0,
+				})
+			end
 			task.delay(math.clamp(0.18 + lplr:GetNetworkPing(), 0.25, 0.65), function()
 				local entry = pending[key]
-				if getPlacedBlock(worldPos) or (entry and entry.Attempts >= 3) then pending[key] = nil end
+				if getPlacedBlock(cell * 3) or (entry and entry.Attempts >= 3) then pending[key] = nil end
 			end)
 		end)
 		return true
 	end
 
-	local function cageEnemy(ent, blockType, root, humanoid)
+	local function stackEnemy(ent, blockType, root, humanoid)
 		local enemyHumanoid = ent.Humanoid
 		local feet = ent.RootPart.Position.Y - (enemyHumanoid and enemyHumanoid.HipHeight or 3)
 		local base = bedwars.BlockController:getBlockPosition(Vector3.new(ent.RootPart.Position.X, feet, ent.RootPart.Position.Z))
-		for dx = -1, 1 do
-			for dy = 0, 2 do
-				for dz = -1, 1 do
-					if dx ~= 0 or dz ~= 0 or dy == 2 then
-						local cell = base + Vector3.new(dx, dy, dz)
-						if not getPlacedBlock(cell) then
-							local worldPos = cell * 3
-							if not insideMyBody(root, humanoid, worldPos) then
-								if placeCageCell(worldPos, blockType) then
-									return true
-								end
-							end
-						end
+		-- enemy is 2 blocks tall: base (feet) and base+1 (head). the stack is the head block with the cap above it
+		local cells = {
+			base + Vector3.new(0, 1, 0),
+			base + Vector3.new(0, 2, 0),
+		}
+		for _, cell in cells do
+			if not getPlacedBlock(cell * 3) then
+				local worldPos = cell * 3
+				if not insideMyBody(root, humanoid, worldPos) then
+					if placeDirect(cell, blockType) then
+						return true
 					end
 				end
 			end
@@ -20008,7 +20013,7 @@ run(function()
 		local blockType = buildBlock()
 		if not blockType then return end
 		for _, ent in findEnemies(root) do
-			if cageEnemy(ent, blockType, root, humanoid) then
+			if stackEnemy(ent, blockType, root, humanoid) then
 				return
 			end
 		end
@@ -20023,14 +20028,14 @@ run(function()
 				AutoSuffocate:Clean(runService.Heartbeat:Connect(step))
 			end
 		end,
-		Tooltip = 'Traps enemies in range in a block cage. Teammates are never targeted'
+		Tooltip = 'Chases enemies in range with a 2-block stack placed on their head. Teammates are never targeted'
 	})
 
 	mode = AutoSuffocate:CreateDropdown({
 		Name = 'CPS Mode',
 		List = { 'Normal', 'High' },
 		Default = 'Normal',
-		Tooltip = 'Normal = 12 cps (safe). High = 20 cps (faster cage, may ghost since the server only registers ~12/s)'
+		Tooltip = 'Normal = 12 cps (safe). High = 20 cps (faster chase, may ghost since the server only registers ~12/s)'
 	})
 
 	range = AutoSuffocate:CreateSlider({
@@ -20039,7 +20044,7 @@ run(function()
 		Max = 60,
 		Default = 60,
 		Suffix = 'studs',
-		Tooltip = 'How far away enemies get trapped'
+		Tooltip = 'How far away enemies get chased'
 	})
 end)
 
