@@ -26284,6 +26284,133 @@ run(function()
 	})
 end)
 
+-- AutoGhostBlock (keeps placing while the client still holds blocks after hitting 0)
+run(function()
+	local AutoGhostBlock
+	local pingSlider
+	local pending = {}
+	local lastBlock
+	local ghostUntil = 0
+	local nextPlacement = 0
+
+	local directions = {
+		Vector3.new(3, 0, 0), Vector3.new(-3, 0, 0), Vector3.new(0, 3, 0),
+		Vector3.new(0, -3, 0), Vector3.new(0, 0, 3), Vector3.new(0, 0, -3)
+	}
+
+	local function getPlaceInterval()
+		local cps = bedwars.SharedConstants and bedwars.SharedConstants.BLOCK_PLACE_CPS
+		return 1 / ((type(cps) == 'number' and cps > 0) and cps or 12)
+	end
+
+	local function touchesBlock(position)
+		for _, offset in directions do
+			if getPlacedBlock(position + offset) then return true end
+		end
+		return false
+	end
+
+	local function buildTarget(root, character)
+		local feet = root.Position.Y - (character.HipHeight or 3)
+		local base = bedwars.BlockController:getBlockPosition(Vector3.new(root.Position.X, feet, root.Position.Z))
+		for step = 0, 2 do
+			local world = (base + Vector3.new(0, step, 0)) * 3
+			if not getPlacedBlock(world) then return world end
+		end
+	end
+
+	local function placeGhost(position, blockType)
+		local key = tostring(position)
+		local request = pending[key]
+		if request and tick() < request.RetryAt then return end
+		pending[key] = {RetryAt = tick() + math.clamp(0.22 + lplr:GetNetworkPing(), 0.25, 0.55), Attempts = request and request.Attempts + 1 or 1}
+		nextPlacement = tick() + getPlaceInterval()
+		task.spawn(function()
+			if getPlacedBlock(position) then
+				pending[key] = nil
+				return
+			end
+			if getItem(blockType) then
+				bedwars.placeBlock(position, blockType)
+			else
+				local blockPlacer = store.blockPlacer
+				if not blockPlacer then
+					pending[key] = nil
+					return
+				end
+				blockPlacer.blockType = blockType
+				pcall(function()
+					blockPlacer:placeBlock(bedwars.BlockController:getBlockPosition(position))
+				end)
+			end
+			task.delay(math.clamp(0.18 + lplr:GetNetworkPing(), 0.22, 0.5), function()
+				local entry = pending[key]
+				if getPlacedBlock(position) or (entry and entry.Attempts >= 3) then pending[key] = nil end
+			end)
+		end)
+	end
+
+	local function step()
+		if not entitylib.isAlive then
+			ghostUntil = 0
+			return
+		end
+		local itemType, amount
+		local hand = store.hand
+		if hand and hand.toolType == 'block' and hand.tool then
+			itemType, amount = hand.tool.Name, hand.amount or 0
+		else
+			for _, item in invItems() do
+				local meta = bedwars.ItemMeta[item.itemType]
+				if meta and meta.block then
+					itemType, amount = item.itemType, item.amount or 0
+					if amount > 0 then break end
+				end
+			end
+		end
+		if itemType then lastBlock = itemType end
+		if itemType and amount > 0 then
+			ghostUntil = 0
+			return
+		end
+		if not lastBlock then return end
+		local window = (pingSlider and pingSlider.Value or 0) / 1000
+		if window <= 0 then return end
+		if ghostUntil == 0 then
+			ghostUntil = os.clock() + window
+		end
+		if os.clock() > ghostUntil then return end
+		local character = entitylib.character
+		if character.Humanoid.FloorMaterial ~= Enum.Material.Air then return end
+		if tick() < nextPlacement then return end
+		local root = character.RootPart
+		local target = buildTarget(root, character)
+		if target and touchesBlock(target) then
+			placeGhost(target, lastBlock)
+		end
+	end
+
+	AutoGhostBlock = vape.Categories.Blatant:CreateModule({
+		Name = 'AutoGhostBlock',
+		Function = function(callback)
+			table.clear(pending)
+			lastBlock = nil
+			ghostUntil, nextPlacement = 0, 0
+			if not callback then return end
+			AutoGhostBlock:Clean(runService.Heartbeat:Connect(step))
+		end,
+		Tooltip = 'Legit only: keeps placing ghost blocks for the set ms after your block count hits 0 (higher ping = stronger)'
+	})
+	pingSlider = AutoGhostBlock:CreateSlider({
+		Name = 'Ping',
+		Min = 0,
+		Max = 1000,
+		Default = 250,
+		Suffix = 'ms',
+		Tooltip = 'How long ghost blocks keep placing after running out of blocks'
+	})
+end)
+
 run(function()
     local AutoGingerbread
     local Range, Delay, PlaceDelay
