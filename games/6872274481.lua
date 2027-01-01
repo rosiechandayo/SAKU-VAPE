@@ -19986,8 +19986,9 @@ run(function()
 		local enemyHumanoid = ent.Humanoid
 		local feet = ent.RootPart.Position.Y - (enemyHumanoid and enemyHumanoid.HipHeight or 3)
 		local base = bedwars.BlockController:getBlockPosition(Vector3.new(ent.RootPart.Position.X, feet, ent.RootPart.Position.Z))
-		-- enemy is 2 blocks tall: base (feet) and base+1 (head). the stack is the head block with the cap above it
+		-- enemy is 2 blocks tall: base (feet) and base+1 (head). the stack goes under their feet first, then head, then the cap
 		local cells = {
+			base,
 			base + Vector3.new(0, 1, 0),
 			base + Vector3.new(0, 2, 0),
 		}
