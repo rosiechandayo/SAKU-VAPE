@@ -26182,6 +26182,108 @@ run(function()
 	end)
 end)
 
+-- AutoBuildDown (down counterpart of AutoBuildUp)
+run(function()
+	local AutoBuildDown
+	local limitToItems, method, cps
+	local pending = {}
+	local nextPlacement = 0
+
+	local function buildBlock()
+		local hand = store.hand
+		if hand and hand.toolType == 'block' and hand.tool and (hand.amount or 0) > 0 then return hand.tool.Name end
+		if limitToItems.Enabled then return nil end
+		local wool, amount = getWool()
+		if wool and (amount or 0) > 0 then return wool end
+		for _, item in invItems() do
+			local meta = bedwars.ItemMeta[item.itemType]
+			if meta and meta.block and (item.amount or 0) > 0 then return item.itemType end
+		end
+	end
+
+	local function buildTarget(root, character)
+		local feet = root.Position.Y - (character.HipHeight or 3)
+		local base = bedwars.BlockController:getBlockPosition(Vector3.new(root.Position.X, feet, root.Position.Z))
+		for step = 1, 2 do
+			local world = (base - Vector3.new(0, step, 0)) * 3
+			if not getPlacedBlock(world) then return world end
+		end
+	end
+
+	local function place(position)
+		local key = tostring(position)
+		local request = pending[key]
+		if request and tick() < request.RetryAt then return end
+		pending[key] = {RetryAt = tick() + math.clamp(0.22 + lplr:GetNetworkPing(), 0.25, 0.55), Attempts = request and request.Attempts + 1 or 1}
+		nextPlacement = tick() + (cps.Value > 0 and 1 / cps.Value or math.huge)
+		task.spawn(function()
+			local block = buildBlock()
+			if not block or getPlacedBlock(position) then
+				pending[key] = nil
+				return
+			end
+			bedwars.placeBlock(position, block)
+			task.delay(math.clamp(0.18 + lplr:GetNetworkPing(), 0.22, 0.5), function()
+				local entry = pending[key]
+				if getPlacedBlock(position) or (entry and entry.Attempts >= 3) then pending[key] = nil end
+			end)
+		end)
+	end
+
+	local function downHeld()
+		if inputService:GetFocusedTextBox() then return false end
+		return inputService:IsKeyDown(Enum.KeyCode.LeftShift) or inputService:IsKeyDown(Enum.KeyCode.RightShift)
+	end
+
+	local function step()
+		if not entitylib.isAlive or not downHeld() then return end
+		local character = entitylib.character
+		if character.Humanoid.FloorMaterial ~= Enum.Material.Air then return end
+		local root = character.RootPart
+		local block = buildBlock()
+		if not block then return end
+		local velocity = root.AssemblyLinearVelocity
+		if method.Value == 'Blatant' then
+			root.AssemblyLinearVelocity = Vector3.new(velocity.X, -30, velocity.Z)
+		elseif velocity.Y >= 0 then
+			return
+		end
+		if tick() < nextPlacement then return end
+		local target = buildTarget(root, character)
+		if target then place(target) end
+	end
+
+	AutoBuildDown = vape.Categories.Blatant:CreateModule({
+		Name = 'AutoBuildDown',
+		Function = function(callback)
+			table.clear(pending)
+			nextPlacement = 0
+			if not callback then return end
+			AutoBuildDown:Clean(runService.Heartbeat:Connect(step))
+		end,
+		Tooltip = 'Places blocks below you while you hold shift to go down'
+	})
+	AutoBuildDown.ExtraText = function() return method and method.Value or '' end
+	method = AutoBuildDown:CreateDropdown({
+		Name = 'Down Method',
+		List = {'Legit', 'Blatant'},
+		Default = 'Legit',
+		Tooltip = 'Legit - places while you fall\nBlatant - pushes you down fast'
+	})
+	limitToItems = AutoBuildDown:CreateToggle({
+		Name = 'Limit to Items',
+		Tooltip = 'Only works while holding the item it uses'
+	})
+	cps = AutoBuildDown:CreateSlider({
+		Name = 'CPS',
+		Min = 0,
+		Max = 12,
+		Default = 12,
+		Suffix = 'cps',
+		Tooltip = 'Block placement rate, 0 disables placing'
+	})
+end)
+
 run(function()
     local AutoGingerbread
     local Range, Delay, PlaceDelay
