@@ -19899,6 +19899,150 @@ Highlight = PearlChase:CreateToggle({
 end)
 
 
+-- AutoSuffocate (original): traps nearby enemies in a block cage
+run(function()
+	local AutoSuffocate
+	local mode, range
+	local pending = {}
+	local nextPlacement = 0
+
+	local CPS_BY_MODE = { Normal = 12, High = 20 }
+
+	local function buildBlock()
+		local hand = store.hand
+		if hand and hand.toolType == 'block' and hand.tool and (hand.amount or 0) > 0 then return hand.tool.Name end
+		local wool, amount = getWool()
+		if wool and (amount or 0) > 0 then return wool end
+		for _, item in invItems() do
+			local meta = bedwars.ItemMeta[item.itemType]
+			if meta and meta.block and (item.amount or 0) > 0 then return item.itemType end
+		end
+	end
+
+	local function getCps()
+		local cps = mode and CPS_BY_MODE[mode.Value]
+		if not cps or cps <= 0 then return 12 end
+		return cps
+	end
+
+	local function isTeammate(plr)
+		if not plr then return false end
+		if plr == lplr then return true end
+		local myTeam = lplr:GetAttribute('Team')
+		return myTeam ~= nil and plr:GetAttribute('Team') == myTeam
+	end
+
+	local function insideMyBody(root, humanoid, worldPos)
+		local lp = worldPos - root.Position
+		local bottom = root.Position.Y - (humanoid.HipHeight or 3)
+		return math.abs(lp.X) <= 2.2 and math.abs(lp.Z) <= 2.2 and lp.Y > bottom - 1.5 and lp.Y < root.Position.Y + 3
+	end
+
+	local function findEnemies(root)
+		local list = entitylib.AllPosition({
+			Range = range.Value,
+			Part = 'RootPart',
+			Players = true,
+			NPCs = false,
+			Sort = sortmethods.Distance
+		})
+		local found = {}
+		for _, ent in list do
+			if ent.Player and ent.RootPart and ent.RootPart.Parent and not isTeammate(ent.Player) and (ent.Health == nil or ent.Health > 0) then
+				table.insert(found, ent)
+			end
+		end
+		return found
+	end
+
+	local function placeCageCell(worldPos, blockType)
+		local key = tostring(worldPos)
+		local request = pending[key]
+		if request and tick() < request.RetryAt then return false end
+		pending[key] = {RetryAt = tick() + math.clamp(0.22 + lplr:GetNetworkPing(), 0.3, 0.7), Attempts = request and request.Attempts + 1 or 1}
+		nextPlacement = tick() + 1 / getCps()
+		task.spawn(function()
+			if getPlacedBlock(worldPos) then
+				pending[key] = nil
+				return
+			end
+			bedwars.placeBlock(worldPos, blockType)
+			task.delay(math.clamp(0.18 + lplr:GetNetworkPing(), 0.25, 0.65), function()
+				local entry = pending[key]
+				if getPlacedBlock(worldPos) or (entry and entry.Attempts >= 3) then pending[key] = nil end
+			end)
+		end)
+		return true
+	end
+
+	local function cageEnemy(ent, blockType, root, humanoid)
+		local enemyHumanoid = ent.Humanoid
+		local feet = ent.RootPart.Position.Y - (enemyHumanoid and enemyHumanoid.HipHeight or 3)
+		local base = bedwars.BlockController:getBlockPosition(Vector3.new(ent.RootPart.Position.X, feet, ent.RootPart.Position.Z))
+		for dx = -1, 1 do
+			for dy = 0, 2 do
+				for dz = -1, 1 do
+					if dx ~= 0 or dz ~= 0 or dy == 2 then
+						local cell = base + Vector3.new(dx, dy, dz)
+						if not getPlacedBlock(cell) then
+							local worldPos = cell * 3
+							if not insideMyBody(root, humanoid, worldPos) then
+								if placeCageCell(worldPos, blockType) then
+									return true
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
+
+	local function step()
+		if not (entitylib.isAlive and AutoSuffocate.Enabled) then return end
+		if tick() < nextPlacement then return end
+		local character = entitylib.character
+		local root = character.RootPart
+		local humanoid = character.Humanoid
+		local blockType = buildBlock()
+		if not blockType then return end
+		for _, ent in findEnemies(root) do
+			if cageEnemy(ent, blockType, root, humanoid) then
+				return
+			end
+		end
+	end
+
+	AutoSuffocate = vape.Categories.World:CreateModule({
+		Name = 'AutoSuffocate',
+		Function = function(callback)
+			table.clear(pending)
+			nextPlacement = 0
+			if callback then
+				AutoSuffocate:Clean(runService.Heartbeat:Connect(step))
+			end
+		end,
+		Tooltip = 'Traps enemies in range in a block cage. Teammates are never targeted'
+	})
+
+	mode = AutoSuffocate:CreateDropdown({
+		Name = 'CPS Mode',
+		List = { 'Normal', 'High' },
+		Default = 'Normal',
+		Tooltip = 'Normal = 12 cps (safe). High = 20 cps (faster cage, may ghost since the server only registers ~12/s)'
+	})
+
+	range = AutoSuffocate:CreateSlider({
+		Name = 'Range',
+		Min = 10,
+		Max = 60,
+		Default = 60,
+		Suffix = 'studs',
+		Tooltip = 'How far away enemies get trapped'
+	})
+end)
+
 
 run(function()
 	local PhaseMine
