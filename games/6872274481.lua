@@ -26284,12 +26284,14 @@ run(function()
 	})
 end)
 
--- AutoGhostBlock (keeps placing while the client still holds blocks after hitting 0)
+-- AutoGhostBlock (delays the client-side block 0 by ping ms; Legit only)
 run(function()
 	local AutoGhostBlock
 	local pingSlider
 	local pending = {}
-	local lastBlock
+	local oldDispatch
+	local ghostTool
+	local heldRemoval
 	local ghostUntil = 0
 	local nextPlacement = 0
 
@@ -26297,6 +26299,15 @@ run(function()
 		Vector3.new(3, 0, 0), Vector3.new(-3, 0, 0), Vector3.new(0, 3, 0),
 		Vector3.new(0, -3, 0), Vector3.new(0, 0, 3), Vector3.new(0, 0, -3)
 	}
+
+	local function isBlockTool(tool)
+		local meta = tool and bedwars.ItemMeta[tool.Name]
+		if meta and meta.block then return tool end
+	end
+
+	local function getWindow()
+		return (pingSlider and pingSlider.Value or 0) / 1000
+	end
 
 	local function getPlaceInterval()
 		local cps = bedwars.SharedConstants and bedwars.SharedConstants.BLOCK_PLACE_CPS
@@ -26330,19 +26341,7 @@ run(function()
 				pending[key] = nil
 				return
 			end
-			if getItem(blockType) then
-				bedwars.placeBlock(position, blockType)
-			else
-				local blockPlacer = store.blockPlacer
-				if not blockPlacer then
-					pending[key] = nil
-					return
-				end
-				blockPlacer.blockType = blockType
-				pcall(function()
-					blockPlacer:placeBlock(bedwars.BlockController:getBlockPosition(position))
-				end)
-			end
+			bedwars.placeBlock(position, blockType)
 			task.delay(math.clamp(0.18 + lplr:GetNetworkPing(), 0.22, 0.5), function()
 				local entry = pending[key]
 				if getPlacedBlock(position) or (entry and entry.Attempts >= 3) then pending[key] = nil end
@@ -26350,43 +26349,56 @@ run(function()
 		end)
 	end
 
-	local function step()
-		if not entitylib.isAlive then
-			ghostUntil = 0
-			return
+	local function flushGhost()
+		if heldRemoval and oldDispatch then
+			pcall(oldDispatch, bedwars.Store, heldRemoval)
 		end
-		local itemType, amount
-		local hand = store.hand
-		if hand and hand.toolType == 'block' and hand.tool then
-			itemType, amount = hand.tool.Name, hand.amount or 0
-		else
-			for _, item in invItems() do
-				local meta = bedwars.ItemMeta[item.itemType]
-				if meta and meta.block then
-					itemType, amount = item.itemType, item.amount or 0
-					if amount > 0 then break end
+		heldRemoval = nil
+		ghostTool = nil
+	end
+
+	local function wrapDispatch()
+		if oldDispatch or not bedwars.Store then return end
+		oldDispatch = bedwars.Store.dispatch
+		bedwars.Store.dispatch = function(self, action, ...)
+			if AutoGhostBlock.Enabled and type(action) == 'table' and action.tool then
+				local tool = action.tool
+				if action.type == 'InventorySetItemAmount' and (action.amount or 0) <= 0 and isBlockTool(tool) then
+					if ghostTool == nil then
+						ghostTool = tool
+						ghostUntil = os.clock() + getWindow()
+					end
+					if tool == ghostTool and os.clock() <= ghostUntil then
+						return oldDispatch(self, {type = 'InventorySetItemAmount', tool = tool, amount = 1}, ...)
+					end
+				elseif action.type == 'InventoryRemoveItem' and tool == ghostTool and os.clock() <= ghostUntil then
+					heldRemoval = action
+					return
 				end
 			end
+			return oldDispatch(self, action, ...)
 		end
-		if itemType then lastBlock = itemType end
-		if itemType and amount > 0 then
-			ghostUntil = 0
-			return
+	end
+
+	local function unwrapDispatch()
+		if oldDispatch and bedwars.Store then
+			bedwars.Store.dispatch = oldDispatch
 		end
-		if not lastBlock then return end
-		local window = (pingSlider and pingSlider.Value or 0) / 1000
-		if window <= 0 then return end
-		if ghostUntil == 0 then
-			ghostUntil = os.clock() + window
+		oldDispatch = nil
+	end
+
+	local function step()
+		if ghostTool and os.clock() > ghostUntil then
+			flushGhost()
 		end
-		if os.clock() > ghostUntil then return end
+		if not (entitylib.isAlive and ghostTool and os.clock() <= ghostUntil) then return end
 		local character = entitylib.character
 		if character.Humanoid.FloorMaterial ~= Enum.Material.Air then return end
 		if tick() < nextPlacement then return end
 		local root = character.RootPart
 		local target = buildTarget(root, character)
 		if target and touchesBlock(target) then
-			placeGhost(target, lastBlock)
+			placeGhost(target, ghostTool.Name)
 		end
 	end
 
@@ -26394,12 +26406,20 @@ run(function()
 		Name = 'AutoGhostBlock',
 		Function = function(callback)
 			table.clear(pending)
-			lastBlock = nil
-			ghostUntil, nextPlacement = 0, 0
-			if not callback then return end
-			AutoGhostBlock:Clean(runService.Heartbeat:Connect(step))
+			nextPlacement = 0
+			if callback then
+				wrapDispatch()
+				AutoGhostBlock:Clean(runService.Heartbeat:Connect(step))
+				AutoGhostBlock:Clean(function()
+					flushGhost()
+					unwrapDispatch()
+				end)
+			else
+				flushGhost()
+				unwrapDispatch()
+			end
 		end,
-		Tooltip = 'Legit only: keeps placing ghost blocks for the set ms after your block count hits 0 (higher ping = stronger)'
+		Tooltip = 'Legit only: delays the client-side block count hitting 0 by the set ms so you can keep placing'
 	})
 	pingSlider = AutoGhostBlock:CreateSlider({
 		Name = 'Ping',
@@ -26407,7 +26427,7 @@ run(function()
 		Max = 1000,
 		Default = 250,
 		Suffix = 'ms',
-		Tooltip = 'How long ghost blocks keep placing after running out of blocks'
+		Tooltip = 'How long the client keeps the block after the server runs out'
 	})
 end)
 
