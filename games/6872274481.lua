@@ -27176,39 +27176,43 @@ run(function()
 end)
 
 run(function()
-	-- 他スクリプトが参照する場合に備えて共有ライブラリは維持
+	-- Aether skid: shared sword timing library (kept for other scripts)
 	if not vape.Libraries.swordtiming then
 		local timing = {
-			CooldownCorrection = (0.017999999225139618 / 10) + 0.013412,
 			Modes = {
 				Legit = {Hits = 33, Budget = true},
 				High = {Hits = 34, Budget = true},
-				['Extra High'] = {Hits = 35, Backup = {0.018}},
-				Max = {Hits = 36, Sync = {16.85 / 60, 17.1 / 60}, Backup = {0.018, 0.036}}
+				['Extra High'] = {Hits = 35},
+				Max = {Hits = 36}
 			}
 		}
 		function timing.Spacing(hits, speed)
-			return math.max(9.95 / math.max(hits - 1, 1), 0.2834) * ((speed or 0.3) / 0.3)
+			local spacing = hits >= 36 and 9.95 / (hits - 1) or 10 / math.max(hits - 0.4, 0.6)
+			return math.max(spacing, 0.2834) * ((speed or 0.3) / 0.3)
 		end
 		vape.Libraries.swordtiming = timing
 	end
 
-	local HitregAdjuster, Hitreg, Memory
-	local Targets, Range, SwingOnly, GuiCheck
+	local timing = vape.Libraries.swordtiming
+	local postMatch = 2
+
+	local matchStates
+	task.spawn(function()
+		pcall(function()
+			matchStates = require(replicatedStorage.TS.match['match-state']).MatchState
+		end)
+	end)
+
+	local HitregAdjuster, AdjustTiming, HitFix
+	local hitreg, memory
 	local memoryText, memoryTable = nil, {}
 	local lastItem
-	local attackRemote
-	local period = 34 / 240
-	local lastSrv = 0
-	local animDelay = 0
-	local hitTimes = {}
-	local SERVER_REACH = 14.399
+	local original
+	local inventoryConn
+	local swingConnections = nil
 
-	----------------------------------------------------------------
-	-- アイテム別メモリ (v1と同じ仕様)
-	----------------------------------------------------------------
 	local function readMemory()
-		local text = Memory and Memory.Value or ''
+		local text = memory and memory.Value or ''
 		if text ~= memoryText then
 			memoryText = text
 			local ok, data = pcall(httpService.JSONDecode, httpService, text ~= '' and text or '{}')
@@ -27219,14 +27223,23 @@ run(function()
 
 	local function writeMemory()
 		local ok, text = pcall(httpService.JSONEncode, httpService, memoryTable)
-		if ok and text ~= Memory.Value then
+		if ok and text ~= memory.Value then
 			memoryText = text
-			Memory:SetValue(text)
+			memory:SetValue(text)
+		end
+	end
+
+	local function remember(item)
+		local saved = readMemory()[item]
+		if not saved or saved[1] ~= hitreg.ValueMin or saved[2] ~= hitreg.ValueMax then
+			memoryTable[item] = {hitreg.ValueMin, hitreg.ValueMax}
+			writeMemory()
 		end
 	end
 
 	local function heldSword()
-		local item = store.hand and store.hand.tool and store.hand.tool.Name
+		local hand = store.hand
+		local item = hand and hand.toolType == 'sword' and hand.tool and hand.tool.Name
 		local meta = item and bedwars.ItemMeta[item]
 		return meta and meta.sword and item or nil
 	end
@@ -27234,337 +27247,185 @@ run(function()
 	local function swapItem()
 		local item = heldSword()
 		if item == lastItem then return end
-		local data = readMemory()
-		if lastItem then
-			local saved = data[lastItem]
-			if not saved or saved[1] ~= Hitreg.ValueMin or saved[2] ~= Hitreg.ValueMax then
-				data[lastItem] = {Hitreg.ValueMin, Hitreg.ValueMax}
-				writeMemory()
-			end
-		end
+		if lastItem then remember(lastItem) end
 		lastItem = item
-		local saved = item and data[item]
+		local saved = item and readMemory()[item]
 		if type(saved) == 'table' and tonumber(saved[1]) and tonumber(saved[2]) then
-			if Hitreg.ValueMin ~= saved[1] then Hitreg:SetValue(false, saved[1]) end
-			if Hitreg.ValueMax ~= saved[2] then Hitreg:SetValue(true, saved[2]) end
+			if hitreg.ValueMin ~= saved[1] then hitreg:SetValue(false, saved[1]) end
+			if hitreg.ValueMax ~= saved[2] then hitreg:SetValue(true, saved[2]) end
 		end
 	end
 
-	----------------------------------------------------------------
-	-- Furyポーション判定 (Killauraと同じ)
-	----------------------------------------------------------------
-	local furyUtil = {}
-	task.spawn(function()
-		pcall(function()
-			local ts = replicatedStorage.TS
-			furyUtil.status = require(ts['status-effect']['status-effect-util']).StatusEffectUtil
-			furyUtil.kind = require(ts['status-effect']['status-effect-type']).StatusEffectType
-			furyUtil.mult = require(ts.balance['black-marketeer-balance']).BlackMarketeerBalance.FURY_POTION_ATTACK_SPEED_MULTIPLIER
+	local function connectInventory()
+		if inventoryConn then return end
+		inventoryConn = vapeEvents.InventoryChanged.Event:Connect(swapItem)
+	end
+
+	local function disconnectInventory()
+		if inventoryConn then
+			pcall(function() inventoryConn:Disconnect() end)
+			inventoryConn = nil
+		end
+	end
+
+	local function disconnectTiming()
+		if swingConnections then
+			for _, conn in swingConnections do
+				pcall(function() conn:Destroy() end)
+			end
+		end
+		swingConnections = nil
+	end
+
+	local function connectTiming()
+		local sync = bedwars.ClientSyncEvents and bedwars.ClientSyncEvents.SwordSwing
+		if not sync then return false end
+		disconnectTiming()
+		local first = sync:setPriority(150):connect(function(event)
+			original = nil
+			if event:isCancelled() then return end
+			if store.matchState == (matchStates and matchStates.POST or postMatch) then return end
+			local speed = tonumber(event.attackSpeed)
+			if not speed or speed <= 0 then return end
+			original = speed
+			event.attackSpeed = timing.Spacing(hitreg:GetRandomValue(), speed)
 		end)
-	end)
+		local restore = sync:setPriority(300):connect(function(event)
+			if original ~= nil then event.attackSpeed = original end
+			original = nil
+		end)
+		swingConnections = {first, restore}
+		return true
+	end
 
-	local function furyMultiplier()
-		local character = lplr.Character
-		if not character then return 1 end
-		local active
-		if furyUtil.status and furyUtil.kind then
-			local ok, result = pcall(function()
-				return furyUtil.status:isActive(character, furyUtil.kind.FURY_POTION)
-			end)
-			if ok then active = result == true end
-		end
-		if active == nil then
-			local expiry = character:GetAttribute('StatusEffect_fury_potion')
-			if type(expiry) == 'number' then
-				active = expiry > workspace:GetServerTimeNow()
-			else
-				active = expiry == true
+	local function findConstant(func)
+		local ok, constants = pcall(debug.getconstants, func)
+		if ok and type(constants) == 'table' then
+			for index, value in constants do
+				if value == 'Raycast' or value == 'raycast' then
+					return index
+				end
 			end
+			return nil
 		end
-		if not active then return 1 end
-		if type(furyUtil.mult) == 'number' and furyUtil.mult > 1 and furyUtil.mult < 2 then
-			return 2 - furyUtil.mult
+		local read, value = pcall(debug.getconstant, func, 23)
+		return read and (value == 'Raycast' or value == 'raycast') and 23 or nil
+	end
+
+	local function findUpvalue(func)
+		local function holds(index)
+			local read, value = pcall(debug.getupvalue, func, index)
+			if not read then return nil end
+			return value == workspace or (bedwars.QueryUtil ~= nil and value == bedwars.QueryUtil)
 		end
-		return 0.8
-	end
-
-	----------------------------------------------------------------
-	-- 送信ピリオド計算
-	-- スライダー = 標準ソード(attackSpeed 0.3)での10秒あたり登録ヒット数。
-	-- 送信は目標の約2倍レート。サーバーは1つおきに受理し、60fpsでは
-	-- 受理間隔がちょうど17/60sに乗る → 36/36設定で36 hits/10s。
-	-- 遅いソードは speed/0.3 で比例スケール（ヒット数も比例して減る）。
-	----------------------------------------------------------------
-	local function quantize240(value)
-		-- 浮動小数点の境界誤差で1ステップ余分に切り上がらないよう微小値を引く
-		return math.ceil(value * 240 - 1e-6) / 240
-	end
-
-	local function computePeriod(hits, speed)
-		speed = math.max(speed, 0.1)
-		local reg = math.max(9.95 / math.max(hits - 1, 1), 0.2834) * (speed / 0.3)
-		local half = quantize240(reg * 0.4955)
-		-- 安全下限: 2倍間隔が speed - 1フレーム を下回らないようにする
-		local floorHalf = quantize240((speed - 1 / 60) * 0.5)
-		return math.max(half, floorHalf)
-	end
-
-	----------------------------------------------------------------
-	-- 武器・ターゲット・ゲート
-	----------------------------------------------------------------
-	local function getWeapon()
-		local hand = store.hand
-		if not hand or not hand.tool or hand.toolType ~= 'sword' then return nil end
-		local tool = hand.tool
-		-- summoner_claw は専用リモート持ちなので対象外
-		if tool.Name:find('summoner_claw') then return nil end
-		local meta = bedwars.ItemMeta and bedwars.ItemMeta[tool.Name]
-		if not meta or not meta.sword then return nil end
-		if bedwars.DaoController and bedwars.DaoController.chargingMaid then return nil end
-		return tool, meta
-	end
-
-	local function resolveTarget()
-		local list = entitylib.AllPosition({
-			Range = Range.Value,
-			Wallcheck = Targets.Walls.Enabled or nil,
-			Part = 'RootPart',
-			Players = Targets.Players.Enabled,
-			NPCs = Targets.NPCs.Enabled,
-			Limit = 5,
-			Sort = sortmethods.Distance
-		})
-		for _, ent in list do
-			if ent.RootPart and ent.Character and ent.Character.Parent and (ent.Health or 1) > 0 then
-				return ent
-			end
+		if holds(4) then return 4 end
+		for index = 1, 24 do
+			local found = holds(index)
+			if found == nil then break end
+			if found then return index end
 		end
 		return nil
 	end
 
-	local function swingActive()
-		if not SwingOnly.Enabled then return true end
-		if inputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then return true end
-		local sc = bedwars.SwordController
-		local lastSwing = sc and sc.lastSwing
-		if type(lastSwing) == 'number' and tick() - lastSwing <= 0.35 then return true end
-		if store.kaAutoSwingAt and tick() - store.kaAutoSwingAt <= 0.35 then return true end
-		local ac = vape.Modules and vape.Modules.AutoClicker
-		if ac and ac.Enabled then return true end
-		return false
+	local function locate()
+		local swing = bedwars.SwordController and bedwars.SwordController.swingSwordAtMouse
+		local constant = type(swing) == 'function' and findConstant(swing)
+		return swing, constant, constant and findUpvalue(swing)
 	end
 
-	----------------------------------------------------------------
-	-- 直接送信 (KillauraのFireAttackRemoteと同じ構造)
-	----------------------------------------------------------------
-	local function fireAt(ent, weapon)
-		if not attackRemote then return false end
-		local char = lplr.Character
-		if not char or not char.PrimaryPart then return false end
-		local tchar = ent.Character
-		if not tchar or not tchar.PrimaryPart then return false end
-		local selfPos = entitylib.character.RootPart.Position
-		local targetPos = tchar.PrimaryPart.Position
-		local delta = (targetPos - selfPos).Magnitude
-		if delta < 0.01 or delta > Range.Value then return false end
-		local dir = CFrame.lookAt(selfPos, targetPos).LookVector
-		local pos = selfPos + dir * math.max(delta - SERVER_REACH, 0)
-		local weaponInst = weapon
-		pcall(function()
-			local inv = replicatedStorage:FindFirstChild('Inventories')
-			local mine = inv and inv:FindFirstChild(lplr.Name)
-			local w = mine and mine:FindFirstChild(weapon.Name)
-			if w then weaponInst = w end
-		end)
-		attackRemote:FireServer({
-			weapon = weaponInst,
-			chargedAttack = {chargeRatio = 0},
-			entityInstance = tchar,
-			validate = {
-				raycast = {
-					cameraPosition = {value = pos},
-					cursorDirection = {value = dir}
-				},
-				targetPosition = {value = targetPos},
-				selfPosition = {value = pos}
-			}
-		})
-		store.attackReach = math.floor(delta * 100) / 100
-		store.attackReachUpdate = tick() + 1
-		return true
+	local function applyHitFix()
+		local swing, constant, upvalue = locate()
+		if not constant or not upvalue or not bedwars.QueryUtil then
+			notif('HitregAdjuster', 'The game\'s sword code has changed and Hit Fix could not find what it patches.', 6, 'warning')
+			if HitFix and HitFix.Enabled then HitFix:Toggle() end
+			return
+		end
+		debug.setconstant(swing, constant, 'raycast')
+		debug.setupvalue(swing, upvalue, bedwars.QueryUtil)
 	end
 
-	----------------------------------------------------------------
-	-- モジュール本体
-	----------------------------------------------------------------
+	local function restoreHitFix()
+		local swing, constant, upvalue = locate()
+		if constant and upvalue then
+			debug.setconstant(swing, constant, 'Raycast')
+			debug.setupvalue(swing, upvalue, workspace)
+		end
+	end
+
 	HitregAdjuster = vape.Categories.Combat:CreateModule({
 		Name = 'HitregAdjuster',
-		Function = function(enabled)
-			if not enabled then
-				if lastItem then
-					readMemory()[lastItem] = {Hitreg.ValueMin, Hitreg.ValueMax}
-					writeMemory()
-				end
+		Function = function(callback)
+			if not callback then
+				if lastItem then remember(lastItem) end
+				lastItem, original = nil, nil
+				disconnectInventory()
+				disconnectTiming()
+				if HitFix and HitFix.Enabled then restoreHitFix() end
+				return
+			end
+			if AdjustTiming.Enabled then
 				lastItem = nil
-				attackRemote = nil
-				table.clear(hitTimes)
-				return
+				swapItem()
+				connectInventory()
+				if not connectTiming() then
+					notif('HitregAdjuster', 'Sword swing events are unavailable.', 5, 'warning')
+				end
 			end
-
-			attackRemote = nil
-			pcall(function()
-				local name = remotes.AttackEntity
-				if type(name) ~= 'string' or name == '' then name = 'SwordHit' end
-				attackRemote = bedwars.Client:Get(name).instance
-			end)
-			if not attackRemote then
-				notif('HitregAdjuster', 'SwordHit remote unavailable.', 5, 'warning')
-				HitregAdjuster:Toggle()
-				return
-			end
-
-			lastItem = nil
-			swapItem()
-			HitregAdjuster:Clean(vapeEvents.InventoryChanged.Event:Connect(swapItem))
-			-- 実ヒットカウンタ（10秒ローリングウィンドウ）
-			HitregAdjuster:Clean(vapeEvents.EntityDamageEvent.Event:Connect(function(dmg)
-				if dmg.fromEntity == lplr.Character and dmg.entityInstance and dmg.entityInstance ~= lplr.Character then
-					table.insert(hitTimes, tick())
-				end
-			end))
-
-			lastSrv = workspace:GetServerTimeNow() - period
-			animDelay = 0
-			local alive = newRun(HitregAdjuster)
-
-			while alive() do
-				runService.Heartbeat:Wait()
-				local now = tick()
-
-				while hitTimes[1] and now - hitTimes[1] > 10 do
-					table.remove(hitTimes, 1)
-				end
-
-				-- Killauraが動いている間はレート管理をそちらに譲る
-				local ka = vape.Modules and vape.Modules.Killaura
-				local kaActive = (ka and ka.Enabled) or store.KillauraTarget ~= nil or now - (store.kaTargetAt or 0) < 0.25
-
-				if not kaActive then
-					local weapon, meta = getWeapon()
-					local speed = weapon and (meta.sword.attackSpeed or 0.3) or 0.3
-					local fury = furyMultiplier()
-					period = computePeriod(Hitreg:GetRandomValue(), speed * fury)
-
-					local blocked = not weapon
-						or not entitylib.isAlive
-						or not entitylib.character
-						or not entitylib.character.RootPart
-						or not swingActive()
-						or store.matchState == (bedwars.MatchStates and bedwars.MatchStates.POST or 2)
-						or (bedwars.SwordController and bedwars.SwordController.disableSwingState)
-
-					if not blocked and GuiCheck.Enabled then
-						if isGUIOpen() then blocked = true end
-						if vape.IsGuiOpen and vape:IsGuiOpen() then blocked = true end
-					end
-
-					if not blocked then
-						local casting = lplr:GetAttribute('IsCasting')
-						if casting == true or (type(casting) == 'number' and casting > workspace:GetServerTimeNow()) then
-							blocked = true
-						end
-						local stunned = lplr.Character and lplr.Character:GetAttribute('StunnedUntilTime')
-						if stunned and stunned > workspace:GetServerTimeNow() then
-							blocked = true
-						end
-					end
-
-					if not blocked then
-						local srvNow = workspace:GetServerTimeNow()
-						-- 半フレーム早撃ちでフレーム量子化を相殺 (Killaura同款)
-						local target = period - math.min((1 / 60) * 0.5, period * 0.06)
-						if srvNow - lastSrv >= target then
-							local ent = resolveTarget()
-							if ent and fireAt(ent, weapon) then
-								-- ドリフトフリー累積: 実時刻ではなく予定時刻を基準に進める
-								lastSrv = math.max(lastSrv + period, srvNow)
-								if bedwars.SwordController then
-									-- 通常スイングの冗長送信をクールダウンで抑止
-									-- (lastSwingは触らないのでスイングアニメは維持される)
-									bedwars.SwordController.lastAttack = srvNow
-								end
-								targetinfo.Targets[ent] = tick() + 1
-								-- 手動スイングが無いときは自前でエフェクトを出す
-								local sc = bedwars.SwordController
-								local lastSwing = sc and sc.lastSwing or 0
-								if now >= animDelay and now - lastSwing > 0.25 and store.hand and store.hand.tool == weapon then
-									animDelay = now + math.max((meta.sword.respectAttackSpeedForEffects and meta.sword.attackSpeed or 0.11) * fury, 0.1111111111111111)
-									pcall(function()
-										bedwars.SwordController:playSwordEffect(meta, false)
-										if meta.displayName and meta.displayName:find(' Scythe') then
-											bedwars.ScytheController:playLocalAnimation()
-										end
-									end)
-								end
-							end
-						end
-					end
-				end
+			if HitFix and HitFix.Enabled then
+				applyHitFix()
 			end
 		end,
-		Tooltip = 'Guarantees the slider hits/10s by timing SwordHit packets directly (Killaura-grade engine). 36 = stock sword max'
+		Tooltip = 'Changes how many of your sword hits count'
 	})
 
-	HitregAdjuster.ExtraText = function()
-		if not HitregAdjuster.Enabled then return '' end
-		local now = tick()
-		local count = 0
-		for _, t in hitTimes do
-			if now - t <= 10 then count = count + 1 end
-		end
-		return string.format('%d/%d', count, Hitreg and Hitreg.ValueMax or 36)
-	end
-
-	Targets = HitregAdjuster:CreateTargets({
-		Players = true,
-		NPCs = true,
-		Walls = true
-	})
-
-	Range = HitregAdjuster:CreateSlider({
-		Name = 'Range',
-		Min = 1,
-		Max = 22,
-		Default = 14.4,
-		Decimal = 10,
-		Suffix = function(val)
-			return val == 1 and ' stud' or ' studs'
-		end
-	})
-
-	SwingOnly = HitregAdjuster:CreateToggle({
-		Name = 'Swing only',
+	AdjustTiming = HitregAdjuster:CreateToggle({
+		Name = 'Adjust Timing',
 		Default = true,
-		Tooltip = 'only hits while u swing or hold click (AutoClicker counts). off = full auto'
+		Tooltip = 'Sets how fast you hit with each weapon',
+		Function = function(callback)
+			if not HitregAdjuster or not HitregAdjuster.Enabled then return end
+			if callback then
+				lastItem = nil
+				swapItem()
+				connectInventory()
+				if not connectTiming() then
+					notif('HitregAdjuster', 'Sword swing events are unavailable.', 5, 'warning')
+				end
+			else
+				if lastItem then remember(lastItem) end
+				lastItem, original = nil, nil
+				disconnectInventory()
+				disconnectTiming()
+			end
+		end
 	})
 
-	GuiCheck = HitregAdjuster:CreateToggle({
-		Name = 'GUI check',
-		Default = true
+	HitFix = HitregAdjuster:CreateToggle({
+		Name = 'Hit Fix',
+		Default = false,
+		Tooltip = 'Makes the game count more of your sword hits',
+		Function = function(callback)
+			if not HitregAdjuster or not HitregAdjuster.Enabled then return end
+			if callback then
+				applyHitFix()
+			else
+				restoreHitFix()
+			end
+		end
 	})
 
-	Hitreg = HitregAdjuster:CreateTwoSlider({
+	hitreg = HitregAdjuster:CreateTwoSlider({
 		Name = 'Hitreg',
 		Min = 1,
 		Max = 36,
-		DefaultMin = 36,
-		DefaultMax = 36,
+		DefaultMin = 35,
+		DefaultMax = 35,
 		Suffix = ' hits / 10s',
-		Tooltip = 'registered hits per 10s with a stock (0.3) sword. slower swords and fury scale automatically'
+		Tooltip = 'Same timing as Killaura Hitreg'
 	})
 
-	Memory = HitregAdjuster:CreateTextBox({
-		Name = 'Item memory',
+	memory = HitregAdjuster:CreateTextBox({
+		Name = 'Item Memory',
 		Default = '',
 		Visible = false
 	})
