@@ -20018,6 +20018,17 @@ run(function()
 				return
 			end
 		end
+		if not teamCheck.Enabled then
+			for _, ent in entitylib.List do
+				if ent.Player and ent.Player ~= lplr and isTeammate(ent.Player) and ent.RootPart and ent.RootPart.Parent and (ent.Health == nil or ent.Health > 0) then
+					if (ent.RootPart.Position - root.Position).Magnitude <= range.Value then
+						if stackEnemy(ent, blockType, root, humanoid) then
+							return
+						end
+					end
+				end
+			end
+		end
 	end
 
 	AutoSuffocate = vape.Categories.World:CreateModule({
