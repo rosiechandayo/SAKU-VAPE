@@ -16700,19 +16700,30 @@ store.chestTeamCache = setmetatable({}, {__mode = 'k'})
 function store.getChestTeam(chest)
 	if not chest then return nil end
 	local cached = store.chestTeamCache[chest]
-	if cached then return cached end
+	if cached ~= nil then return cached end
 	local pos = chest:IsA('BasePart') and chest.Position or (chest:IsA('Model') and chest:GetPivot().Position)
 	if not pos then return nil end
+	local own = chest:GetAttribute('TeamId') or chest:GetAttribute('Team')
+	if own == nil or own == '' then
+		local folder = chest:FindFirstChild('ChestFolderValue')
+		local inner = folder and typeof(folder.Value) == 'Instance' and folder.Value or nil
+		if inner then
+			own = inner:GetAttribute('TeamId') or inner:GetAttribute('Team')
+		end
+	end
+	if own ~= nil and own ~= '' then
+		local result = tostring(own)
+		store.chestTeamCache[chest] = result
+		return result
+	end
 	local best, bestDist
-	for _, tag in {'bed', 'BedwarsItemShop', 'TeamUpgradeShopkeeper'} do
-		for _, thing in collectionService:GetTagged(tag) do
-			local part = thing:IsA('BasePart') and thing or thing:FindFirstChildWhichIsA('BasePart', true)
-			local team = thing:GetAttribute('TeamId') or thing:GetAttribute('Team')
-			if part and team ~= nil and team ~= '' then
-				local dist = (part.Position - pos).Magnitude
-				if not bestDist or dist < bestDist then
-					best, bestDist = tostring(team), dist
-				end
+	for _, bed in collectionService:GetTagged('bed') do
+		local part = bed:IsA('BasePart') and bed or bed:FindFirstChildWhichIsA('BasePart', true)
+		local team = bed:GetAttribute('TeamId') or bed:GetAttribute('Team')
+		if part and team ~= nil and team ~= '' then
+			local dist = (part.Position - pos).Magnitude
+			if not bestDist or dist < bestDist then
+				best, bestDist = tostring(team), dist
 			end
 		end
 	end
