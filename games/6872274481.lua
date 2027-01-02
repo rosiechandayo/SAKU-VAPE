@@ -29453,6 +29453,255 @@ run(function()
     KitCheck = AutoGingerbread:CreateToggle({Name = 'Kit check', Default = true})
 end)
 
+
+
+-- PlaceGumdrop (skid from reference + fixed face attach via raw PlaceBlock remote)
+run(function()
+	local PlaceGumdrop
+	local RangeSlider
+	local DelaySlider
+	local SideDropdown
+	local RequireGumdropToggle
+
+	local GRID_SIZE = 3
+	local GUMDROP_NAME = 'gumdrop_bounce_pad'
+
+	local FACE_DATA = {
+		[Enum.NormalId.Top] = 0,
+		[Enum.NormalId.Bottom] = 1,
+		[Enum.NormalId.Front] = 2,
+		[Enum.NormalId.Back] = 3,
+		[Enum.NormalId.Left] = 4,
+		[Enum.NormalId.Right] = 5,
+	}
+
+	local function encodeFace(normalId)
+		local ok, mod = pcall(function()
+			return require(replicatedStorage.TS.games.bedwars.blocks['gumdrop-launch-pad-face']).GumdropLaunchPadFace
+		end)
+		if ok and mod and type(mod.encodeFromNormal) == 'function' then
+			local ok2, data = pcall(mod.encodeFromNormal, normalId)
+			if ok2 and type(data) == 'number' then
+				return data
+			end
+		end
+		return FACE_DATA[normalId] or 0
+	end
+
+	local function normalFromDirection(dir)
+		for _, id in {Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom} do
+			if (Vector3.FromNormalId(id) - dir).Magnitude < 0.01 then
+				return id
+			end
+		end
+		return Enum.NormalId.Top
+	end
+
+	local function roundPos(vec)
+		return Vector3.new(
+			math.round(vec.X / GRID_SIZE) * GRID_SIZE,
+			math.round(vec.Y / GRID_SIZE) * GRID_SIZE,
+			math.round(vec.Z / GRID_SIZE) * GRID_SIZE
+		)
+	end
+
+	local function snapCardinal(flatLook)
+		if math.abs(flatLook.X) >= math.abs(flatLook.Z) then
+			return Vector3.new(flatLook.X >= 0 and 1 or -1, 0, 0)
+		else
+			return Vector3.new(0, 0, flatLook.Z >= 0 and 1 or -1)
+		end
+	end
+
+	local function getPlacedBlock(pos)
+		if not bedwars or not bedwars.BlockController then return nil end
+		local roundedPosition = bedwars.BlockController:getBlockPosition(pos)
+		local storeObj = bedwars.BlockController:getStore()
+		if not storeObj then return nil end
+		return storeObj:getBlockAt(roundedPosition), roundedPosition
+	end
+
+	local function hasGumdrop()
+		local inv = store and store.inventory and store.inventory.inventory and store.inventory.inventory.items
+		if type(inv) == 'table' then
+			for _, item in pairs(inv) do
+				local itemType = tostring(item and item.itemType or ''):lower()
+				if itemType:find('gumdrop', 1, true) then
+					return true
+				end
+			end
+		end
+		local hand = store and store.hand
+		if hand and hand.tool and tostring(hand.tool.Name):lower():find('gumdrop', 1, true) then
+			return true
+		end
+		return false
+	end
+
+	-- sideMode: the face of the gumdrop that sticks to the wool block.
+	-- the face normal points from the anchor (wool) toward the pad
+	local function getAttachOffsets(forward, sideMode)
+		local right = Vector3.new(-forward.Z, 0, forward.X)
+		if sideMode == 'Top' then
+			return Vector3.new(0, GRID_SIZE, 0), Enum.NormalId.Top
+		elseif sideMode == 'Left' then
+			return -right * GRID_SIZE, normalFromDirection(-right)
+		elseif sideMode == 'Right' then
+			return right * GRID_SIZE, normalFromDirection(right)
+		else
+			return forward * GRID_SIZE, normalFromDirection(forward)
+		end
+	end
+
+	local function placeGumdropAttached(gumdropGrid, anchorGrid, faceNormal)
+		local data = encodeFace(faceNormal)
+		local normal = Vector3.FromNormalId(faceNormal)
+		local remote = bedwars.ClientDamageBlock and bedwars.ClientDamageBlock:Get('PlaceBlock')
+		if not remote then return false end
+		remote:CallServer({
+			blockType = GUMDROP_NAME,
+			position = gumdropGrid,
+			blockData = data,
+			mouseBlockInfo = {
+				target = {
+					blockRef = { blockPosition = anchorGrid },
+					hitPosition = anchorGrid * 3 + normal * 1.5,
+					hitNormal = normal,
+				},
+				placementPosition = gumdropGrid,
+			},
+		})
+		return true
+	end
+
+	PlaceGumdrop = vape.Categories.Kits:CreateModule({
+		Name = 'PlaceGumdrop',
+		Function = function(callback)
+			if not callback then return end
+
+			PlaceGumdrop:Toggle(false)
+
+			task.spawn(function()
+				if not entitylib.isAlive or not lplr.Character then return end
+				local root = entitylib.character.RootPart
+				if not root then return end
+
+				if RequireGumdropToggle and RequireGumdropToggle.Enabled and not hasGumdrop() then
+					notif('PlaceGumdrop', 'No gumdrop in inventory!', 3, 'warning')
+					return
+				end
+
+				local hand = store.hand
+				local canBuild = false
+				local woolType = 'wool_white'
+				if hand and hand.tool then
+					local meta = bedwars.ItemMeta and bedwars.ItemMeta[hand.tool.Name]
+					if meta and meta.block then
+						canBuild = true
+						woolType = hand.tool.Name
+					elseif hand.toolType == 'block' then
+						canBuild = true
+					end
+				end
+
+				if not canBuild then
+					notif('PlaceGumdrop', 'Hold a block first!', 3, 'warning')
+					return
+				end
+
+				if lplr:GetAttribute('DenyBlockPlace') then return end
+				local casting = lplr:GetAttribute('IsCasting')
+				if casting and casting ~= false and casting ~= 0 and casting ~= '' then return end
+
+				local feetY = root.Position.Y - entitylib.character.HipHeight - 1.5
+				local gridY = math.round(feetY / GRID_SIZE) * GRID_SIZE
+
+				local lookVector = root.CFrame.LookVector
+				local flatLook = Vector3.new(lookVector.X, 0, lookVector.Z)
+				if flatLook.Magnitude < 0.01 then
+					flatLook = Vector3.new(0, 0, -1)
+				else
+					flatLook = flatLook.Unit
+				end
+				local forward = snapCardinal(flatLook)
+
+				local targetPos = Vector3.new(
+					root.Position.X + forward.X * RangeSlider.Value,
+					gridY,
+					root.Position.Z + forward.Z * RangeSlider.Value
+				)
+				local woolPos = roundPos(targetPos)
+
+				if getPlacedBlock(woolPos) then
+					woolPos += Vector3.new(0, GRID_SIZE, 0)
+				end
+
+				pcall(function()
+					bedwars.placeBlock(woolPos, woolType, false)
+				end)
+
+				task.wait(DelaySlider.Value)
+
+				local sideMode = SideDropdown and SideDropdown.Value or 'Far'
+				local offset, faceNormal = getAttachOffsets(forward, sideMode)
+				local gumdropPos = roundPos(woolPos + offset)
+
+				if getPlacedBlock(gumdropPos) then
+					local fallbackModes = {'Far', 'Top', 'Left', 'Right'}
+					for _, fallbackMode in ipairs(fallbackModes) do
+						local altOffset, altNormal = getAttachOffsets(forward, fallbackMode)
+						local altPos = roundPos(woolPos + altOffset)
+						if not getPlacedBlock(altPos) then
+							gumdropPos = altPos
+							faceNormal = altNormal
+							break
+						end
+					end
+				end
+
+				if not getPlacedBlock(gumdropPos) then
+					local gumdropGrid = bedwars.BlockController:getBlockPosition(gumdropPos)
+					local anchorGrid = bedwars.BlockController:getBlockPosition(woolPos)
+					placeGumdropAttached(gumdropGrid, anchorGrid, faceNormal)
+				end
+			end)
+		end,
+		Tooltip = 'One-shot: places a wool block and attaches a gumdrop to its chosen face'
+	})
+
+	RangeSlider = PlaceGumdrop:CreateSlider({
+		Name = 'Place Distance',
+		Min = 3,
+		Max = 12,
+		Default = 3,
+		Suffix = ' studs',
+		Tooltip = 'How far in front of you the block is placed'
+	})
+
+	DelaySlider = PlaceGumdrop:CreateSlider({
+		Name = 'Gumdrop Delay',
+		Min = 0.05,
+		Max = 0.5,
+		Default = 0.1,
+		Decimal = 100,
+		Suffix = ' sec',
+		Tooltip = 'Wait time between placing wool and gumdrop'
+	})
+
+	SideDropdown = PlaceGumdrop:CreateDropdown({
+		Name = 'Attach Side',
+		List = {'Far', 'Top', 'Left', 'Right'},
+		Default = 'Far',
+		Tooltip = 'Which face of the wool the gumdrop sticks to'
+	})
+
+	RequireGumdropToggle = PlaceGumdrop:CreateToggle({
+		Name = 'Require Gumdrop',
+		Default = false,
+		Tooltip = 'Only attempt if gumdrop is in inventory'
+	})
+end)
+
 run(function()
 	local NewHitFix
 	local WallCheckStrongness
