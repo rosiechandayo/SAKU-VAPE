@@ -29462,6 +29462,8 @@ run(function()
 	local DelaySlider
 	local SideDropdown
 	local RequireGumdropToggle
+	local LegitSwitch
+	local SwitchBack
 
 	local GRID_SIZE = 3
 	local GUMDROP_NAME = 'gumdrop_bounce_pad'
@@ -29538,12 +29540,68 @@ run(function()
 		return false
 	end
 
+	local function findGumdropItem()
+		local inv = store and store.inventory and store.inventory.inventory and store.inventory.inventory.items
+		if type(inv) == 'table' then
+			for _, item in pairs(inv) do
+				if tostring(item and item.itemType or ''):lower():find('gumdrop', 1, true) and (tonumber(item.amount) or 0) > 0 and item.tool and item.tool.Parent then
+					return item
+				end
+			end
+		end
+	end
+
+	local function findBlockItem()
+		local inv = store and store.inventory and store.inventory.inventory and store.inventory.inventory.items
+		if type(inv) == 'table' then
+			for _, item in pairs(inv) do
+				local meta = item and bedwars.ItemMeta and bedwars.ItemMeta[item.itemType]
+				if meta and meta.block and (tonumber(item.amount) or 0) > 0 and item.tool and item.tool.Parent then
+					return item
+				end
+			end
+		end
+	end
+
+	local function handValue()
+		local hand = lplr.Character and lplr.Character:FindFirstChild('HandInvItem')
+		return hand and hand.Value
+	end
+
+	local function equipTool(tool)
+		if not tool or not tool.Parent then return false end
+		if handValue() == tool then return true end
+		local slot = getHotbar(tool)
+		if slot then
+			hotbarSwitch(slot)
+		else
+			switchItem(tool, 0.05)
+		end
+		local deadline = os.clock() + 0.5
+		repeat
+			task.wait(0.03)
+		until handValue() == tool or os.clock() > deadline
+		return handValue() == tool
+	end
+
+	local function restoreHand(before, beforeSlot)
+		if not (LegitSwitch and LegitSwitch.Enabled and SwitchBack and SwitchBack.Enabled) then return end
+		if handValue() == before then return end
+		if beforeSlot ~= nil then
+			hotbarSwitch(beforeSlot)
+		elseif before and before.Parent then
+			switchItem(before, 0.05)
+		end
+	end
+
 	-- sideMode: the face of the gumdrop that sticks to the wool block.
 	-- the face normal points from the anchor (wool) toward the pad
 	local function getAttachOffsets(forward, sideMode)
 		local right = Vector3.new(-forward.Z, 0, forward.X)
 		if sideMode == 'Top' then
 			return Vector3.new(0, GRID_SIZE, 0), Enum.NormalId.Top
+		elseif sideMode == 'Front' then
+			return -forward * GRID_SIZE, normalFromDirection(-forward)
 		elseif sideMode == 'Left' then
 			return -right * GRID_SIZE, normalFromDirection(-right)
 		elseif sideMode == 'Right' then
@@ -29591,6 +29649,10 @@ run(function()
 					return
 				end
 
+				local legit = LegitSwitch and LegitSwitch.Enabled
+				local before = handValue()
+				local beforeSlot = store.inventory and store.inventory.hotbarSlot
+
 				local hand = store.hand
 				local canBuild = false
 				local woolType = 'wool_white'
@@ -29601,6 +29663,13 @@ run(function()
 						woolType = hand.tool.Name
 					elseif hand.toolType == 'block' then
 						canBuild = true
+					end
+				end
+				if not canBuild and legit then
+					local blockItem = findBlockItem()
+					if blockItem and equipTool(blockItem.tool) then
+						canBuild = true
+						woolType = blockItem.itemType
 					end
 				end
 
@@ -29642,12 +29711,18 @@ run(function()
 
 				task.wait(DelaySlider.Value)
 
+				local gumdropItem = findGumdropItem()
+				if gumdropItem and legit and not equipTool(gumdropItem.tool) then
+					restoreHand(before, beforeSlot)
+					return
+				end
+
 				local sideMode = SideDropdown and SideDropdown.Value or 'Far'
 				local offset, faceNormal = getAttachOffsets(forward, sideMode)
 				local gumdropPos = roundPos(woolPos + offset)
 
 				if getPlacedBlock(gumdropPos) then
-					local fallbackModes = {'Far', 'Top', 'Left', 'Right'}
+					local fallbackModes = {'Far', 'Front', 'Top', 'Left', 'Right'}
 					for _, fallbackMode in ipairs(fallbackModes) do
 						local altOffset, altNormal = getAttachOffsets(forward, fallbackMode)
 						local altPos = roundPos(woolPos + altOffset)
@@ -29664,9 +29739,12 @@ run(function()
 					local anchorGrid = bedwars.BlockController:getBlockPosition(woolPos)
 					placeGumdropAttached(gumdropGrid, anchorGrid, faceNormal)
 				end
+
+				task.wait(0.1)
+				restoreHand(before, beforeSlot)
 			end)
 		end,
-		Tooltip = 'One-shot: places a wool block and attaches a gumdrop to its chosen face'
+		Tooltip = 'One-shot: places a wool block and attaches a gumdrop to its chosen face. Legit switch equips blocks and the gumdrop, then switches back'
 	})
 
 	RangeSlider = PlaceGumdrop:CreateSlider({
@@ -29690,9 +29768,9 @@ run(function()
 
 	SideDropdown = PlaceGumdrop:CreateDropdown({
 		Name = 'Attach Side',
-		List = {'Far', 'Top', 'Left', 'Right'},
+		List = {'Far', 'Front', 'Top', 'Left', 'Right'},
 		Default = 'Far',
-		Tooltip = 'Which face of the wool the gumdrop sticks to'
+		Tooltip = 'Which face of the wool the gumdrop sticks to. Front is the side facing you'
 	})
 
 	RequireGumdropToggle = PlaceGumdrop:CreateToggle({
@@ -29700,8 +29778,31 @@ run(function()
 		Default = false,
 		Tooltip = 'Only attempt if gumdrop is in inventory'
 	})
-end)
 
+	LegitSwitch = PlaceGumdrop:CreateToggle({
+		Name = 'Legit Switch',
+		Default = true,
+		Tooltip = 'equips a block and the gumdrop with legit switches instead of placing without holding them',
+		Function = function(v)
+			if SwitchBack and SwitchBack.Object then
+				SwitchBack.Object.Visible = v
+			end
+		end
+	})
+
+	SwitchBack = PlaceGumdrop:CreateToggle({
+		Name = 'Switch Back',
+		Default = true,
+		Visible = true,
+		Tooltip = 'goes back to what you were holding after placing'
+	})
+
+	task.defer(function()
+		if SwitchBack and SwitchBack.Object and LegitSwitch then
+			SwitchBack.Object.Visible = LegitSwitch.Enabled
+		end
+	end)
+end)
 run(function()
 	local NewHitFix
 	local WallCheckStrongness
