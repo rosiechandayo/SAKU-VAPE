@@ -19902,7 +19902,7 @@ end)
 -- AutoSuffocate (original): chases enemies with a 2-block stack on their head
 run(function()
 	local AutoSuffocate
-	local mode, range
+	local mode, range, teamCheck
 	local pending = {}
 	local nextPlacement = 0
 
@@ -19948,7 +19948,7 @@ run(function()
 		})
 		local found = {}
 		for _, ent in list do
-			if ent.Player and ent.RootPart and ent.RootPart.Parent and not isTeammate(ent.Player) and (ent.Health == nil or ent.Health > 0) then
+			if ent.Player and ent.RootPart and ent.RootPart.Parent and (not teamCheck.Enabled or not isTeammate(ent.Player)) and (ent.Health == nil or ent.Health > 0) then
 				table.insert(found, ent)
 			end
 		end
@@ -20029,7 +20029,7 @@ run(function()
 				AutoSuffocate:Clean(runService.Heartbeat:Connect(step))
 			end
 		end,
-		Tooltip = 'Chases enemies in range with a 2-block stack placed on their head. Teammates are never targeted'
+		Tooltip = 'Chases enemies in range with a 2-block stack placed on their head. Teammates are targeted with Team Check off'
 	})
 
 	mode = AutoSuffocate:CreateDropdown({
@@ -20046,6 +20046,12 @@ run(function()
 		Default = 60,
 		Suffix = 'studs',
 		Tooltip = 'How far away enemies get chased'
+	})
+
+	teamCheck = AutoSuffocate:CreateToggle({
+		Name = 'Team Check',
+		Default = true,
+		Tooltip = 'on = teammates are never targeted. off = works on teammates too'
 	})
 end)
 
