@@ -28656,10 +28656,6 @@ run(function()
 			root.AssemblyLinearVelocity = Vector3.new(velocity.X, options.Speed.Value, velocity.Z)
 			return 'Blatant'
 		end
-		if not options.TpWhenJump.Enabled then
-			towerRelease(state)
-			return 'Legit'
-		end
 		if state.Humanoid ~= humanoid then
 			towerRelease(state)
 			state.Humanoid = humanoid
@@ -28734,11 +28730,6 @@ run(function()
 		Max = 60,
 		Default = 38,
 		Tooltip = 'How fast you rise while towering'
-	})
-	tower.TpWhenJump = AutoBuildUp:CreateToggle({
-		Name = 'TpWhenJump',
-		Default = true,
-		Tooltip = 'on = jumping places the block at your feet so the game snaps you on top of it (original). off = jumping stays free, no tp and no leg placement'
 	})
 	limitToItems = AutoBuildUp:CreateToggle({
 		Name = 'Limit to Items',
