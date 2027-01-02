@@ -19939,19 +19939,17 @@ run(function()
 	end
 
 	local function findEnemies(root)
-		local list = entitylib.AllPosition({
-			Range = range.Value,
-			Part = 'RootPart',
-			Players = true,
-			NPCs = false,
-			Sort = sortmethods.Distance
-		})
 		local found = {}
-		for _, ent in list do
-			if ent.Player and ent.RootPart and ent.RootPart.Parent and (not teamCheck.Enabled or not isTeammate(ent.Player)) and (ent.Health == nil or ent.Health > 0) then
-				table.insert(found, ent)
+		for _, ent in entitylib.List do
+			if ent.Player and ent.Player ~= lplr and ent.Character and ent.Character.Parent and ent.RootPart and ent.RootPart.Parent and (ent.Health == nil or ent.Health > 0) then
+				if (ent.RootPart.Position - root.Position).Magnitude <= range.Value and (not teamCheck.Enabled or not isTeammate(ent.Player)) then
+					table.insert(found, ent)
+				end
 			end
 		end
+		table.sort(found, function(a, b)
+			return (a.RootPart.Position - root.Position).Magnitude < (b.RootPart.Position - root.Position).Magnitude
+		end)
 		return found
 	end
 
